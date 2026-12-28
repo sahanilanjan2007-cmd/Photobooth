@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flashify — Aesthetic 4-Shot Photobooth</title>
+  <link rel="icon" type="image/jpeg" href="flashify-icon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Outfit:wght@400;500;600;700;800&family=Pacifico&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="bgEffectsLayer" class="bg-effects-layer bg-midnight" aria-hidden="true"></div>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">
+          <img src="flashify-icon.jpg" alt="Flashify Logo" class="brand-logo-img" />
+        </div>
+        <div>
+          <h1 class="brand-title">Flashify</h1>
+          <p class="brand-sub">A little flash , Lot of memories</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="sound-control" title="Background Ambience Effect">
+          <label for="bgEffect" class="sr-only">Background Effect</label>
+          <span class="sound-icon">✨</span>
+          <select id="bgEffect" class="select-pill">
+            <option value="midnight" selected>BG: Midnight Studio</option>
+            <option value="aurora">BG: Aurora Borealis</option>
+            <option value="bokeh">BG: Disco Bokeh</option>
+            <option value="sunset">BG: Sunset Velvet</option>
+            <option value="starlight">BG: Starlight Galaxy</option>
+          </select>
+        </div>
+
+        <div class="sound-control" title="Shot Countdown Duration">
+          <label for="timerDuration" class="sr-only">Shot Timer</label>
+          <span class="sound-icon">⏱️</span>
+          <select id="timerDuration" class="select-pill">
+            <option value="20" selected>Timer: 20s</option>
+            <option value="15">Timer: 15s</option>
+            <option value="10">Timer: 10s</option>
+            <option value="5">Timer: 5s</option>
+            <option value="3">Timer: 3s</option>
+          </select>
+        </div>
+
+        <div class="sound-control" title="Countdown Sound Mode">
+          <label for="soundMode" class="sr-only">Sound Mode</label>
+          <span class="sound-icon">🔊</span>
+          <select id="soundMode" class="select-pill">
+            <option value="voice-beep" selected>Voice + Beep (20, 19, 18...)</option>
+            <option value="beep">Beep Only</option>
+            <option value="mute">Muted</option>
+          </select>
+        </div>
+
+        <button id="openGalleryBtn" class="btn btn-ghost" type="button">
+          🖼️ Gallery <span id="galleryCount" class="pill-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Studio Grid -->
+    <main class="studio-grid">
+      <!-- Left Column: Camera Stage & Controls -->
+      <section class="stage-panel">
+        <!-- Slot Progress Bar -->
+        <div class="slot-tracker">
+          <div class="slot-tracker-info">
+            <span id="shotBadge" class="shot-badge">Slot 1 of 4</span>
+            <span id="statusText" class="status-text">Ready for your first pose — 20s timer</span>
+          </div>
+          <div class="slot-dots" id="slotDots" aria-label="4 photo slots">
+            <span class="slot-dot active" data-slot="0">1</span>
+            <span class="slot-dot" data-slot="1">2</span>
+            <span class="slot-dot" data-slot="2">3</span>
+            <span class="slot-dot" data-slot="3">4</span>
+          </div>
+        </div>
+
+        <!-- Camera / Review Viewport -->
+        <div class="viewport-frame" id="viewportFrame">
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <img id="reviewImage" class="hidden" alt="Captured photo preview" />
+          <canvas id="captureCanvas" class="hidden"></canvas>
+
+          <!-- Camera Permission / Fallback State -->
+          <div id="cameraOverlayMsg" class="camera-overlay-msg hidden">
+            <div class="overlay-card">
+              <div class="overlay-emoji">🎥</div>
+              <h2 id="cameraMsgTitle">Camera Access Needed</h2>
+              <p id="cameraMsgDesc">Please allow camera access to start taking your 4-shot Mood Shot strip.</p>
+              <button id="retryCameraBtn" class="btn btn-primary" type="button">Enable Camera</button>
+            </div>
+          </div>
+
+          <!-- 20-Second Countdown Overlay -->
+          <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="polite">
+            <svg class="countdown-ring" viewBox="0 0 120 120">
+              <circle class="ring-bg" cx="60" cy="60" r="52" />
+              <circle id="ringProgress" class="ring-fg" cx="60" cy="60" r="52" />
+            </svg>
+            <div class="countdown-content">
+              <span id="countdownNumber" class="countdown-number">20</span>
+              <span class="countdown-label">SECONDS</span>
+            </div>
+          </div>
+
+          <!-- Shutter Flash -->
+          <div id="flashOverlay" class="flash-overlay"></div>
+
+          <!-- Review Tag -->
+          <div id="reviewBadge" class="review-badge hidden">
+            Previewing Slot <span id="reviewSlotNum">1</span> — Like it or Retake!
+          </div>
+
+          <!-- Hands-Free Status Pill -->
+          <div id="handsfreePill" class="handsfree-pill">
+            🖐️ Raise palm or say &ldquo;Start&rdquo;
+          </div>
+        </div>
+
+        <!-- Filter & Camera Options Bar -->
+        <div class="toolbar-row">
+          <div class="filter-pills" id="filterPills" role="group" aria-label="Photo Filters">
+            <button class="filter-pill active" data-filter="normal" type="button">Normal</button>
+            <button class="filter-pill" data-filter="bw" type="button">B&amp;W Noir</button>
+            <button class="filter-pill" data-filter="vintage" type="button">Vintage</button>
+            <button class="filter-pill" data-filter="warm" type="button">Warm Glow</button>
+            <button class="filter-pill" data-filter="cool" type="button">Cool</button>
+            <button class="filter-pill" data-filter="dreamy" type="button">Dreamy Soft</button>
+            <button class="filter-pill" data-filter="cyber" type="button">Cyber Pop</button>
+            <button class="filter-pill" data-filter="golden" type="button">Golden Hour</button>
+          </div>
+
+          <div class="toolbar-toggles">
+            <button id="palmToggleBtn" class="btn btn-ghost btn-sm toggle-active" type="button" title="Raise open palm to start timer">
+              🖐️ Palm: ON
+            </button>
+            <button id="voiceToggleBtn" class="btn btn-ghost btn-sm toggle-active" type="button" title="Voice commands: Start, Stop, Cancel, Retake, Next">
+              🎙️ Voice: ON
+            </button>
+            <button id="mirrorBtn" class="btn btn-ghost btn-sm" type="button" title="Mirror Camera">
+              🪞 Mirror: ON
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Action Controls -->
+        <div class="action-bar">
+          <!-- Mode A: Ready to Shoot -->
+          <div id="shootControls" class="action-group">
+            <button id="startTimerBtn" class="btn btn-primary btn-lg" type="button">
+              ⏱️ Start 20s Shot
+            </button>
+            <button id="snapNowBtn" class="btn btn-secondary" type="button" title="Take photo immediately without waiting 20s">
+              ⚡ Snap Now
+            </button>
+          </div>
+
+          <!-- Mode B: Countdown Running -->
+          <div id="countingControls" class="action-group hidden">
+            <button id="cancelTimerBtn" class="btn btn-danger" type="button">
+              ✖ Cancel Timer
+            </button>
+            <button id="snapEarlyBtn" class="btn btn-secondary" type="button">
+              📸 Snap Early
+            </button>
+          </div>
+
+          <!-- Mode C: Photo Review (Retake or Next) -->
+          <div id="reviewControls" class="action-group hidden">
+            <button id="retakeBtn" class="btn btn-warning btn-lg" type="button">
+              🔄 Retake Photo
+            </button>
+            <button id="nextSlotBtn" class="btn btn-success btn-lg" type="button">
+              ✅ Next Slot →
+            </button>
+          </div>
+
+          <!-- Mode D: All 4 Photos Done -->
+          <div id="completeControls" class="action-group hidden">
+            <button id="newTripBtn" class="btn btn-primary btn-lg" type="button">
+              🎞️ Start New 4-Shot Trip
+            </button>
+          </div>
+        </div>
+
+        <!-- Template Picker Section -->
+        <div class="templates-section">
+          <div class="section-header">
+            <h2>Choose Strip Template</h2>
+            <span class="hint-text">Reference &amp; Designer Themes (switch anytime)</span>
+          </div>
+          <div class="template-grid" id="templateGrid"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live 4-Photo Strip Preview & Export -->
+      <aside class="strip-panel">
+        <div class="strip-panel-header">
+          <div>
+            <h2>Your 4-Shot Strip</h2>
+            <p id="activeTemplateLabel" class="strip-subtitle">Rainbow Starry Dream</p>
+          </div>
+          <button id="resetTripBtn" class="btn btn-ghost btn-sm" type="button" title="Clear current 4 photos">
+            ↺ Reset
+          </button>
+        </div>
+
+        <!-- Live Canvas Preview -->
+        <div class="strip-preview-wrap">
+          <canvas id="stripCanvas" width="600" height="1760"></canvas>
+        </div>
+
+        <!-- Caption & Export Controls -->
+        <div class="export-box">
+          <div class="caption-field">
+            <label for="stripCaption">Strip Caption / Event Text</label>
+            <input
+              id="stripCaption"
+              type="text"
+              maxlength="40"
+              placeholder="e.g. MOOD SHOT • HAPPY ANNIVERSARY"
+              value="MOOD SHOT"
+            />
+          </div>
+
+          <div class="export-buttons">
+            <button id="downloadBtn" class="btn btn-primary" type="button" disabled>
+              ⬇️ Download PNG
+            </button>
+            <button id="saveServerBtn" class="btn btn-secondary" type="button" disabled>
+              ☁️ Save to Gallery
+            </button>
+            <button id="printBtn" class="btn btn-ghost" type="button" disabled>
+              🖨️ Print
+            </button>
+          </div>
+          <p id="exportHint" class="export-hint">Capture all 4 photos to unlock download &amp; save.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Saved Gallery Modal -->
+  <div id="galleryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="galleryTitle">
+    <div class="modal-backdrop" id="closeGalleryBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="galleryTitle">Saved Mood Shot Gallery</h2>
+          <p>Strips saved to your local Node.js &amp; Express server</p>
+        </div>
+        <button id="closeGalleryBtn" class="btn btn-ghost btn-sm" type="button">✕ Close</button>
+      </div>
+      <div id="galleryGrid" class="gallery-grid">
+        <p class="empty-gallery">No saved strips yet. Complete a 4-shot trip and click "Save to Gallery"!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="sound.js"></script>
+  <script src="handsfree.js"></script>
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

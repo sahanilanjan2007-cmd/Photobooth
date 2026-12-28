@@ -1,0 +1,586 @@
+(() => {
+  const DEFAULT_COUNTDOWN_SECONDS = 20;
+  const TOTAL_SLOTS = 4;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.73
+
+  const FILTER_CSS = {
+    normal: 'none',
+    bw: 'grayscale(100%) contrast(1.15)',
+    vintage: 'sepia(0.45) contrast(1.05) brightness(0.96) saturate(1.15)',
+    warm: 'sepia(0.22) saturate(1.3) brightness(1.05)',
+    cool: 'hue-rotate(15deg) saturate(1.1) brightness(1.02) contrast(1.04)',
+    dreamy: 'brightness(1.08) contrast(0.92) saturate(1.2) blur(0.4px)',
+    cyber: 'contrast(1.22) saturate(1.55) hue-rotate(-14deg)',
+    golden: 'sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06)'
+  };
+
+  // State
+  const state = {
+    stream: null,
+    currentSlot: 0,
+    photos: [null, null, null, null], // HTMLImageElement[]
+    pendingCaptureDataUrl: null,
+    pendingCaptureImg: null,
+    templateId: 'rainbow-stars',
+    filter: 'normal',
+    mirrored: true,
+    timerId: null,
+    countdownDuration: DEFAULT_COUNTDOWN_SECONDS,
+    secondsLeft: DEFAULT_COUNTDOWN_SECONDS,
+    isCounting: false,
+    captionEdited: false
+  };
+
+  // DOM
+  const el = {
+    video: document.getElementById('cameraVideo'),
+    reviewImg: document.getElementById('reviewImage'),
+    captureCanvas: document.getElementById('captureCanvas'),
+    stripCanvas: document.getElementById('stripCanvas'),
+    cameraOverlayMsg: document.getElementById('cameraOverlayMsg'),
+    cameraMsgTitle: document.getElementById('cameraMsgTitle'),
+    cameraMsgDesc: document.getElementById('cameraMsgDesc'),
+    retryCameraBtn: document.getElementById('retryCameraBtn'),
+
+    countdownOverlay: document.getElementById('countdownOverlay'),
+    countdownNumber: document.getElementById('countdownNumber'),
+    ringProgress: document.getElementById('ringProgress'),
+    flashOverlay: document.getElementById('flashOverlay'),
+    reviewBadge: document.getElementById('reviewBadge'),
+    reviewSlotNum: document.getElementById('reviewSlotNum'),
+
+    shotBadge: document.getElementById('shotBadge'),
+    statusText: document.getElementById('statusText'),
+    slotDots: Array.from(document.querySelectorAll('.slot-dot')),
+
+    soundMode: document.getElementById('soundMode'),
+    filterPills: document.getElementById('filterPills'),
+    mirrorBtn: document.getElementById('mirrorBtn'),
+
+    shootControls: document.getElementById('shootControls'),
+    countingControls: document.getElementById('countingControls'),
+    reviewControls: document.getElementById('reviewControls'),
+    completeControls: document.getElementById('completeControls'),
+
+    startTimerBtn: document.getElementById('startTimerBtn'),
+    snapNowBtn: document.getElementById('snapNowBtn'),
+    cancelTimerBtn: document.getElementById('cancelTimerBtn'),
+    snapEarlyBtn: document.getElementById('snapEarlyBtn'),
+    retakeBtn: document.getElementById('retakeBtn'),
+    nextSlotBtn: document.getElementById('nextSlotBtn'),
+    newTripBtn: document.getElementById('newTripBtn'),
+    resetTripBtn: document.getElementById('resetTripBtn'),
+
+    templateGrid: document.getElementById('templateGrid'),
+    activeTemplateLabel: document.getElementById('activeTemplateLabel'),
+    stripCaption: document.getElementById('stripCaption'),
+
+    downloadBtn: document.getElementById('downloadBtn'),
+    saveServerBtn: document.getElementById('saveServerBtn'),
+    printBtn: document.getElementById('printBtn'),
+    exportHint: document.getElementById('exportHint'),
+
+    openGalleryBtn: document.getElementById('openGalleryBtn'),
+    closeGalleryBtn: document.getElementById('closeGalleryBtn'),
+    closeGalleryBackdrop: document.getElementById('closeGalleryBackdrop'),
+    galleryModal: document.getElementById('galleryModal'),
+    galleryGrid: document.getElementById('galleryGrid'),
+    galleryCount: document.getElementById('galleryCount'),
+    toast: document.getElementById('toast')
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3000);
+  }
+
+  // Camera Setup
+  async function initCamera() {
+    el.cameraOverlayMsg.classList.add('hidden');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      el.cameraMsgTitle.textContent = 'Camera Not Supported';
+      el.cameraMsgDesc.textContent = 'Your browser does not support webcam capture.';
+      el.cameraOverlayMsg.classList.remove('hidden');
+      return;
+    }
+
+    try {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+      }
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
+        audio: false
+      });
+      el.video.srcObject = state.stream;
+      updateMirrorUI();
+    } catch (err) {
+      el.cameraMsgTitle.textContent = 'Camera Access Needed';
+      el.cameraMsgDesc.textContent = err.message || 'Please allow camera permission and click Enable Camera.';
+      el.cameraOverlayMsg.classList.remove('hidden');
+    }
+  }
+
+  function updateMirrorUI() {
+    el.video.classList.toggle('mirrored', state.mirrored);
+    el.mirrorBtn.textContent = `🪞 Mirror: ${state.mirrored ? 'ON' : 'OFF'}`;
+  }
+
+  function setModeUI(mode) {
+    // mode: 'shoot' | 'counting' | 'review' | 'complete'
+    state.uiMode = mode;
+    el.shootControls.classList.toggle('hidden', mode !== 'shoot');
+    el.countingControls.classList.toggle('hidden', mode !== 'counting');
+    el.reviewControls.classList.toggle('hidden', mode !== 'review');
+    el.completeControls.classList.toggle('hidden', mode !== 'complete');
+
+    const isReview = mode === 'review';
+    el.video.classList.toggle('hidden', isReview);
+    el.reviewImg.classList.toggle('hidden', !isReview);
+    el.reviewBadge.classList.toggle('hidden', !isReview);
+  }
+
+  function updateSlotUI() {
+    const filledCount = state.photos.filter(Boolean).length;
+    const allDone = filledCount === TOTAL_SLOTS;
+
+    if (allDone) {
+      el.shotBadge.textContent = '4 of 4 Complete ✨';
+      el.statusText.textContent = 'Your strip is ready! Download, save, or start another trip.';
+    } else {
+      el.shotBadge.textContent = `Slot ${state.currentSlot + 1} of ${TOTAL_SLOTS}`;
+      el.statusText.textContent = `Ready for ${state.countdownDuration}s timer • Unlimited retakes`;
+    }
+    el.startTimerBtn.textContent = `⏱️ Start ${state.countdownDuration}s Shot`;
+
+    el.slotDots.forEach((dot, idx) => {
+      dot.classList.toggle('done', Boolean(state.photos[idx]));
+      dot.classList.toggle('active', !allDone && idx === state.currentSlot);
+    });
+
+    el.downloadBtn.disabled = !allDone;
+    el.saveServerBtn.disabled = !allDone;
+    el.printBtn.disabled = !allDone;
+    el.exportHint.textContent = allDone
+      ? 'All 4 photos captured! Switch templates anytime or export.'
+      : `Capture ${TOTAL_SLOTS - filledCount} more photo${TOTAL_SLOTS - filledCount > 1 ? 's' : ''} to unlock download & save.`;
+
+    el.nextSlotBtn.textContent =
+      state.currentSlot === TOTAL_SLOTS - 1 ? '✨ Finish Strip →' : '✅ Next Slot →';
+  }
+
+  function renderStrip() {
+    window.renderPhotoStrip(el.stripCanvas, {
+      templateId: state.templateId,
+      photos: state.photos,
+      caption: el.stripCaption.value
+    });
+  }
+
+  // Countdown Logic (customizable seconds with device voice + beep)
+  function startCountdown(customSeconds) {
+    if (state.isCounting) return;
+    if (!state.stream) {
+      showToast('Please enable your camera first!');
+      initCamera();
+      return;
+    }
+
+    window.soundEngine.ensureContext();
+    state.isCounting = true;
+    state.secondsLeft = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
+
+    setModeUI('counting');
+    window.soundEngine.announceSecond(state.secondsLeft);
+    el.statusText.textContent = 'Strike a pose! Listening to countdown...';
+
+    state.timerId = setInterval(() => {
+      state.secondsLeft -= 1;
+      if (state.secondsLeft <= 0) {
+        stopCountdown();
+        capturePhoto();
+        return;
+      }
+      window.soundEngine.announceSecond(state.secondsLeft);
+    }, 1000);
+  }
+
+  function updateCountdownVisual(sec) {
+    el.countdownNumber.textContent = sec;
+    const progress = (state.countdownDuration - sec) / state.countdownDuration;
+    el.ringProgress.style.strokeDasharray = RING_CIRCUMFERENCE;
+    el.ringProgress.style.strokeDashoffset = RING_CIRCUMFERENCE * progress;
+  }
+
+  function stopCountdown() {
+    clearInterval(state.timerId);
+    state.timerId = null;
+    state.isCounting = false;
+    el.countdownOverlay.classList.add('hidden');
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function cancelCountdown() {
+    stopCountdown();
+    setModeUI('shoot');
+    updateSlotUI();
+  }
+
+  function capturePhoto() {
+    if (!state.stream || !el.video.videoWidth) {
+      showToast('Camera is not ready yet.');
+      setModeUI('shoot');
+      return;
+    }
+
+    stopCountdown();
+    window.soundEngine.playShutter();
+
+    // Flash animation
+    el.flashOverlay.classList.remove('flash');
+    void el.flashOverlay.offsetWidth;
+    el.flashOverlay.classList.add('flash');
+
+    const w = el.video.videoWidth;
+    const h = el.video.videoHeight;
+    el.captureCanvas.width = w;
+    el.captureCanvas.height = h;
+
+    const ctx = el.captureCanvas.getContext('2d');
+    ctx.save();
+    ctx.filter = FILTER_CSS[state.filter] || 'none';
+    if (state.mirrored) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(el.video, 0, 0, w, h);
+    ctx.restore();
+
+    const dataUrl = el.captureCanvas.toDataURL('image/png');
+    const img = new Image();
+    img.onload = () => {
+      state.pendingCaptureDataUrl = dataUrl;
+      state.pendingCaptureImg = img;
+      el.reviewImg.src = dataUrl;
+      el.reviewSlotNum.textContent = String(state.currentSlot + 1);
+      el.statusText.textContent = `Reviewing Slot ${state.currentSlot + 1} — Retake or press Next!`;
+      setModeUI('review');
+    };
+    img.src = dataUrl;
+  }
+
+  function retakeCurrentSlot() {
+    state.pendingCaptureDataUrl = null;
+    state.pendingCaptureImg = null;
+    setModeUI('shoot');
+    updateSlotUI();
+    showToast('Retake ready — unlimited chances!');
+  }
+
+  function acceptAndNextSlot() {
+    if (!state.pendingCaptureImg) return;
+    state.photos[state.currentSlot] = state.pendingCaptureImg;
+    state.pendingCaptureDataUrl = null;
+    state.pendingCaptureImg = null;
+
+    renderStrip();
+
+    if (state.currentSlot < TOTAL_SLOTS - 1) {
+      state.currentSlot += 1;
+      setModeUI('shoot');
+      updateSlotUI();
+      showToast(`Slot ${state.currentSlot} saved! Ready for Slot ${state.currentSlot + 1}.`);
+    } else {
+      setModeUI('complete');
+      updateSlotUI();
+      showToast('All 4 photos captured! Your strip is ready.');
+    }
+  }
+
+  function startNewTrip() {
+    stopCountdown();
+    state.currentSlot = 0;
+    state.photos = [null, null, null, null];
+    state.pendingCaptureDataUrl = null;
+    state.pendingCaptureImg = null;
+    setModeUI('shoot');
+    updateSlotUI();
+    renderStrip();
+    showToast('Started a fresh 4-shot trip!');
+  }
+
+  // Templates UI
+  function buildTemplateCards() {
+    el.templateGrid.innerHTML = '';
+    window.STRIP_TEMPLATES.forEach((tpl) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `template-card ${tpl.id === state.templateId ? 'active' : ''}`;
+      btn.dataset.id = tpl.id;
+      btn.innerHTML = `
+        <div class="template-swatch" style="background: ${tpl.swatch};"></div>
+        <div>
+          <div class="template-name">${tpl.name}</div>
+          <div class="template-tag">${tpl.tag}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        state.templateId = tpl.id;
+        el.activeTemplateLabel.textContent = tpl.name;
+        if (!state.captionEdited) {
+          el.stripCaption.value = tpl.defaultCaption;
+        }
+        document.querySelectorAll('.template-card').forEach((c) => {
+          c.classList.toggle('active', c.dataset.id === tpl.id);
+        });
+        renderStrip();
+      });
+      el.templateGrid.appendChild(btn);
+    });
+  }
+
+  // Export & Backend Gallery
+  function downloadStrip() {
+    const link = document.createElement('a');
+    link.download = `mood-shot-${state.templateId}-${Date.now()}.png`;
+    link.href = el.stripCanvas.toDataURL('image/png');
+    link.click();
+    showToast('Photo strip downloaded!');
+  }
+
+  async function saveStripToServer() {
+    const tpl = window.STRIP_TEMPLATES.find((t) => t.id === state.templateId);
+    el.saveServerBtn.disabled = true;
+    el.saveServerBtn.textContent = 'Saving...';
+
+    try {
+      const res = await fetch('/api/strips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageData: el.stripCanvas.toDataURL('image/png'),
+          templateId: state.templateId,
+          templateName: tpl ? tpl.name : state.templateId,
+          caption: el.stripCaption.value,
+          filter: state.filter
+        })
+      });
+
+      if (!res.ok) throw new Error('Server save failed');
+      await loadGallery();
+      showToast('Saved to Mood Shot Gallery!');
+    } catch {
+      showToast('Could not save to server.');
+    } finally {
+      el.saveServerBtn.disabled = false;
+      el.saveServerBtn.textContent = '☁️ Save to Gallery';
+    }
+  }
+
+  async function loadGallery() {
+    try {
+      const res = await fetch('/api/strips');
+      const data = await res.json();
+      const strips = data.strips || [];
+      el.galleryCount.textContent = String(strips.length);
+
+      if (!strips.length) {
+        el.galleryGrid.innerHTML =
+          '<p class="empty-gallery">No saved strips yet. Complete a 4-shot trip and click "Save to Gallery"!</p>';
+        return;
+      }
+
+      el.galleryGrid.innerHTML = '';
+      strips.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'gallery-item';
+        const dateStr = new Date(item.createdAt).toLocaleString();
+        card.innerHTML = `
+          <img src="${item.url}" alt="${item.templateName}" loading="lazy" />
+          <div class="gallery-meta">
+            <strong>${item.templateName}</strong><br />
+            <span>${dateStr}</span>
+          </div>
+          <div class="gallery-actions">
+            <a class="btn btn-secondary btn-sm" href="${item.url}" download="${item.filename}">⬇️ Download</a>
+            <button class="btn btn-ghost btn-sm delete-strip-btn" data-id="${item.id}" type="button">🗑️ Delete</button>
+          </div>
+        `;
+        el.galleryGrid.appendChild(card);
+      });
+
+      el.galleryGrid.querySelectorAll('.delete-strip-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          await fetch(`/api/strips/${id}`, { method: 'DELETE' });
+          await loadGallery();
+          showToast('Strip deleted from gallery.');
+        });
+      });
+    } catch {
+      // Ignore if offline
+    }
+  }
+
+  // Event Bindings
+  const bgEffectSelect = document.getElementById('bgEffect');
+  const bgEffectsLayer = document.getElementById('bgEffectsLayer');
+  if (bgEffectSelect && bgEffectsLayer) {
+    bgEffectSelect.addEventListener('change', (e) => {
+      bgEffectsLayer.className = `bg-effects-layer bg-${e.target.value}`;
+    });
+  }
+
+  const timerDurationSelect = document.getElementById('timerDuration');
+  if (timerDurationSelect) {
+    timerDurationSelect.addEventListener('change', (e) => {
+      const secs = parseInt(e.target.value, 10);
+      if (!Number.isNaN(secs) && secs > 0) {
+        state.countdownDuration = secs;
+        updateSlotUI();
+        showToast(`Shot timer set to ${secs} seconds`);
+      }
+    });
+  }
+
+  el.retryCameraBtn.addEventListener('click', initCamera);
+  el.soundMode.addEventListener('change', (e) => {
+    window.soundEngine.setMode(e.target.value);
+  });
+
+  el.mirrorBtn.addEventListener('click', () => {
+    state.mirrored = !state.mirrored;
+    updateMirrorUI();
+  });
+
+  el.filterPills.addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-pill');
+    if (!btn) return;
+    state.filter = btn.dataset.filter;
+    el.filterPills.querySelectorAll('.filter-pill').forEach((p) => {
+      p.classList.toggle('active', p === btn);
+    });
+    el.video.className = `filter-${state.filter} ${state.mirrored ? 'mirrored' : ''}`;
+  });
+
+  el.startTimerBtn.addEventListener('click', startCountdown);
+  el.snapNowBtn.addEventListener('click', capturePhoto);
+  el.cancelTimerBtn.addEventListener('click', cancelCountdown);
+  el.snapEarlyBtn.addEventListener('click', capturePhoto);
+  el.retakeBtn.addEventListener('click', retakeCurrentSlot);
+  el.nextSlotBtn.addEventListener('click', acceptAndNextSlot);
+  el.newTripBtn.addEventListener('click', startNewTrip);
+  el.resetTripBtn.addEventListener('click', startNewTrip);
+
+  el.stripCaption.addEventListener('input', () => {
+    state.captionEdited = true;
+    renderStrip();
+  });
+
+  el.downloadBtn.addEventListener('click', downloadStrip);
+  el.saveServerBtn.addEventListener('click', saveStripToServer);
+  el.printBtn.addEventListener('click', () => window.print());
+
+  el.openGalleryBtn.addEventListener('click', () => {
+    loadGallery();
+    el.galleryModal.classList.remove('hidden');
+  });
+  el.closeGalleryBtn.addEventListener('click', () => el.galleryModal.classList.add('hidden'));
+  el.closeGalleryBackdrop.addEventListener('click', () => el.galleryModal.classList.add('hidden'));
+
+  // Hands-Free Palm Gesture & Voice Assistant
+  const palmToggleBtn = document.getElementById('palmToggleBtn');
+  const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+  const handsfreePill = document.getElementById('handsfreePill');
+
+  function refreshHandsfreePill() {
+    if (!handsfreePill || !handsFree) return;
+    const parts = [];
+    if (handsFree.palmEnabled) parts.push('🖐️ Raise palm');
+    if (handsFree.voiceEnabled) parts.push('🎙️ Say "Start / Stop / Retake / Next"');
+    if (!parts.length) {
+      handsfreePill.classList.add('hidden');
+    } else {
+      handsfreePill.classList.remove('hidden', 'detecting');
+      handsfreePill.textContent = parts.join(' • ');
+    }
+  }
+
+  const handsFree = new window.HandsFreeController({
+    videoEl: el.video,
+    canStartFn: () => Boolean(state.stream) && state.uiMode === 'shoot' && !state.isCounting,
+    onPalmStart: () => {
+      showToast('🖐️ Palm raised! Starting timer...');
+      startCountdown();
+    },
+    onVoiceCommand: (cmd) => {
+      if (cmd === 'start' && state.uiMode === 'shoot') {
+        showToast('🎙️ Voice: Start!');
+        startCountdown();
+      } else if ((cmd === 'stop' || cmd === 'cancel') && state.uiMode === 'counting') {
+        showToast(`🎙️ Voice: ${cmd === 'stop' ? 'Stopped' : 'Cancelled'}!`);
+        cancelCountdown();
+      } else if (cmd === 'snap' && (state.uiMode === 'shoot' || state.uiMode === 'counting')) {
+        showToast('🎙️ Voice: Snap! Get in pose (5s)...');
+        stopCountdown();
+        startCountdown(5);
+      } else if (cmd === 'retake' && state.uiMode === 'review') {
+        showToast('🎙️ Voice: Retaking photo!');
+        retakeCurrentSlot();
+      } else if (cmd === 'next' && state.uiMode === 'review') {
+        showToast('🎙️ Voice: Next slot!');
+        acceptAndNextSlot();
+      }
+    },
+    onStatus: (type, status) => {
+      if (type === 'palm' && handsfreePill) {
+        if (status === 'detecting') {
+          handsfreePill.classList.add('detecting');
+          handsfreePill.textContent = '🖐️ Hold palm steady...';
+        } else if (status === 'ready') {
+          refreshHandsfreePill();
+        }
+      }
+      if (type === 'voice' && status === 'denied' && voiceToggleBtn) {
+        voiceToggleBtn.textContent = '🎙️ Voice: OFF';
+        voiceToggleBtn.classList.remove('toggle-active');
+        refreshHandsfreePill();
+        showToast('Microphone permission denied for Voice Assistant.');
+      }
+    }
+  });
+
+  if (palmToggleBtn) {
+    palmToggleBtn.addEventListener('click', () => {
+      const next = !handsFree.palmEnabled;
+      handsFree.setPalmEnabled(next);
+      palmToggleBtn.textContent = `🖐️ Palm: ${next ? 'ON' : 'OFF'}`;
+      palmToggleBtn.classList.toggle('toggle-active', next);
+      refreshHandsfreePill();
+    });
+  }
+
+  if (voiceToggleBtn) {
+    voiceToggleBtn.addEventListener('click', () => {
+      const next = !handsFree.voiceEnabled;
+      handsFree.setVoiceEnabled(next);
+      voiceToggleBtn.textContent = `🎙️ Voice: ${next ? 'ON' : 'OFF'}`;
+      voiceToggleBtn.classList.toggle('toggle-active', next);
+      refreshHandsfreePill();
+    });
+  }
+
+  // Boot
+  buildTemplateCards();
+  updateSlotUI();
+  setModeUI('shoot');
+  renderStrip();
+  initCamera();
+  loadGallery();
+  refreshHandsfreePill();
+})();

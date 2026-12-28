@@ -1,0 +1,13 @@
+{
+  "name": "mood-shot-photobooth",
+  "version": "1.0.0",
+  "description": "Mood Shot Photobooth — Interactive 4-shot photobooth web app with 20s voice/sound countdown, unlimited retakes, and custom strip templates.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
