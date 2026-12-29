@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flashify — Aesthetic 4-Shot Photobooth</title>
+  <title>Flashify — A Little Flash, Lot of Memories</title>
   <link rel="icon" type="image/jpeg" href="flashify-icon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,39 +26,9 @@
       </div>
 
       <div class="topbar-actions">
-        <div class="sound-control" title="Background Ambience Effect">
-          <label for="bgEffect" class="sr-only">Background Effect</label>
-          <span class="sound-icon">✨</span>
-          <select id="bgEffect" class="select-pill">
-            <option value="midnight" selected>BG: Midnight Studio</option>
-            <option value="aurora">BG: Aurora Borealis</option>
-            <option value="bokeh">BG: Disco Bokeh</option>
-            <option value="sunset">BG: Sunset Velvet</option>
-            <option value="starlight">BG: Starlight Galaxy</option>
-          </select>
-        </div>
-
-        <div class="sound-control" title="Shot Countdown Duration">
-          <label for="timerDuration" class="sr-only">Shot Timer</label>
-          <span class="sound-icon">⏱️</span>
-          <select id="timerDuration" class="select-pill">
-            <option value="20" selected>Timer: 20s</option>
-            <option value="15">Timer: 15s</option>
-            <option value="10">Timer: 10s</option>
-            <option value="5">Timer: 5s</option>
-            <option value="3">Timer: 3s</option>
-          </select>
-        </div>
-
-        <div class="sound-control" title="Countdown Sound Mode">
-          <label for="soundMode" class="sr-only">Sound Mode</label>
-          <span class="sound-icon">🔊</span>
-          <select id="soundMode" class="select-pill">
-            <option value="voice-beep" selected>Voice + Beep (20, 19, 18...)</option>
-            <option value="beep">Beep Only</option>
-            <option value="mute">Muted</option>
-          </select>
-        </div>
+        <button id="backToSetupBtn" class="btn btn-ghost hidden" type="button">
+          ← Change Template
+        </button>
 
         <button id="openGalleryBtn" class="btn btn-ghost" type="button">
           🖼️ Gallery <span id="galleryCount" class="pill-count">0</span>
@@ -66,8 +36,77 @@
       </div>
     </header>
 
-    <!-- Main Studio Grid -->
-    <main class="studio-grid">
+    <!-- STEP 1: Welcome & Setup Screen (Opens First — Camera stays off until Next) -->
+    <section id="welcomeScreen" class="welcome-screen">
+      <div class="welcome-hero">
+        <div class="welcome-icon-wrap">
+          <img src="flashify-icon.jpg" alt="Flashify" class="welcome-logo-img" />
+        </div>
+        <h2 class="welcome-title">Flashify</h2>
+        <p class="welcome-tagline">A Little Flash, Lot of Memories</p>
+        <p class="welcome-desc">Customize your studio vibe, timer, voice &amp; pick your favorite 4-shot template before entering the camera booth.</p>
+      </div>
+
+      <!-- Studio Preferences Bar -->
+      <div class="setup-preferences-card">
+        <div class="setup-field">
+          <label for="bgEffect">✨ Background Effect</label>
+          <select id="bgEffect" class="setup-select">
+            <option value="midnight" selected>Midnight Studio</option>
+            <option value="aurora">Aurora Borealis</option>
+            <option value="bokeh">Disco Bokeh</option>
+            <option value="sunset">Sunset Velvet</option>
+            <option value="starlight">Starlight Galaxy</option>
+          </select>
+        </div>
+
+        <div class="setup-field">
+          <label for="timerDuration">⏱️ Shot Timer</label>
+          <select id="timerDuration" class="setup-select">
+            <option value="20" selected>20 Seconds</option>
+            <option value="15">15 Seconds</option>
+            <option value="10">10 Seconds</option>
+            <option value="5">5 Seconds</option>
+            <option value="3">3 Seconds</option>
+          </select>
+        </div>
+
+        <div class="setup-field">
+          <label for="soundMode">🔊 Voice &amp; Sound</label>
+          <select id="soundMode" class="setup-select">
+            <option value="voice-beep" selected>Voice + Beep Countdown</option>
+            <option value="beep">Beep Only</option>
+            <option value="mute">Muted</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Template Category & Picker -->
+      <div class="templates-section welcome-templates">
+        <div class="section-header">
+          <h2>Choose Template Category &amp; Style</h2>
+          <span id="dbStatusBadge" class="db-status-badge">Connecting to Supabase...</span>
+        </div>
+        <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
+          <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
+        </div>
+        <div class="template-grid" id="templateGrid"></div>
+      </div>
+
+      <!-- Sticky Continue Bar -->
+      <div class="welcome-cta-bar">
+        <div class="selected-summary">
+          <span class="summary-label">Selected Template:</span>
+          <strong id="welcomeSelectedName" class="summary-name">Rainbow Starry Dream</strong>
+        </div>
+        <button id="enterStudioBtn" class="btn btn-primary btn-lg" type="button">
+          Next → Open Camera ✨
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Camera Studio Grid (Opens after clicking Next) -->
+    <main id="studioScreen" class="studio-grid hidden">
       <!-- Left Column: Camera Stage & Controls -->
       <section class="stage-panel">
         <!-- Slot Progress Bar -->
@@ -95,12 +134,12 @@
             <div class="overlay-card">
               <div class="overlay-emoji">🎥</div>
               <h2 id="cameraMsgTitle">Camera Access Needed</h2>
-              <p id="cameraMsgDesc">Please allow camera access to start taking your 4-shot Mood Shot strip.</p>
+              <p id="cameraMsgDesc">Please allow camera access to start taking your 4-shot Flashify strip.</p>
               <button id="retryCameraBtn" class="btn btn-primary" type="button">Enable Camera</button>
             </div>
           </div>
 
-          <!-- 20-Second Countdown Overlay -->
+          <!-- Hidden Countdown Overlay (timing runs in background with sound only) -->
           <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="polite">
             <svg class="countdown-ring" viewBox="0 0 120 120">
               <circle class="ring-bg" cx="60" cy="60" r="52" />
@@ -143,7 +182,7 @@
             <button id="palmToggleBtn" class="btn btn-ghost btn-sm toggle-active" type="button" title="Raise open palm to start timer">
               🖐️ Palm: ON
             </button>
-            <button id="voiceToggleBtn" class="btn btn-ghost btn-sm toggle-active" type="button" title="Voice commands: Start, Stop, Cancel, Retake, Next">
+            <button id="voiceToggleBtn" class="btn btn-ghost btn-sm toggle-active" type="button" title="Voice commands: Start, Stop, Cancel, Retake, Next, Snap (5s)">
               🎙️ Voice: ON
             </button>
             <button id="mirrorBtn" class="btn btn-ghost btn-sm" type="button" title="Mirror Camera">
@@ -159,7 +198,7 @@
             <button id="startTimerBtn" class="btn btn-primary btn-lg" type="button">
               ⏱️ Start 20s Shot
             </button>
-            <button id="snapNowBtn" class="btn btn-secondary" type="button" title="Take photo immediately without waiting 20s">
+            <button id="snapNowBtn" class="btn btn-secondary" type="button" title="Take photo immediately">
               ⚡ Snap Now
             </button>
           </div>
@@ -191,18 +230,6 @@
             </button>
           </div>
         </div>
-
-        <!-- Template Picker Section -->
-        <div class="templates-section">
-          <div class="section-header">
-            <h2>Choose Template Category &amp; Style</h2>
-            <span id="dbStatusBadge" class="db-status-badge">Connecting to Supabase...</span>
-          </div>
-          <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
-            <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
-          </div>
-          <div class="template-grid" id="templateGrid"></div>
-        </div>
       </section>
 
       <!-- Right Column: Live 4-Photo Strip Preview & Export -->
@@ -230,8 +257,8 @@
               id="stripCaption"
               type="text"
               maxlength="40"
-              placeholder="e.g. MOOD SHOT • HAPPY ANNIVERSARY"
-              value="MOOD SHOT"
+              placeholder="e.g. FLASHIFY • HAPPY ANNIVERSARY"
+              value="FLASHIFY"
             />
           </div>
 
@@ -258,7 +285,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="galleryTitle">Saved Mood Shot Gallery</h2>
+          <h2 id="galleryTitle">Saved Flashify Gallery</h2>
           <p>Strips saved to your local Node.js &amp; Express server</p>
         </div>
         <button id="closeGalleryBtn" class="btn btn-ghost btn-sm" type="button">✕ Close</button>

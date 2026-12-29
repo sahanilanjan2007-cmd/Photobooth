@@ -478,6 +478,8 @@
         state.templateId = tpl.id;
         state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
         el.activeTemplateLabel.textContent = tpl.name;
+        const welcomeNameEl = document.getElementById('welcomeSelectedName');
+        if (welcomeNameEl) welcomeNameEl.textContent = tpl.name;
         if (!state.captionEdited) {
           el.stripCaption.value = tpl.defaultCaption;
         }
@@ -485,11 +487,6 @@
           c.classList.toggle('active', c.dataset.id === tpl.id);
         });
         renderStrip();
-        // Smoothly bring camera viewport into view after picking a template
-        const vp = document.getElementById('viewportFrame');
-        if (vp && window.scrollY > 360) {
-          vp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
         showToast(`Template selected: ${tpl.name}`);
       });
       el.templateGrid.appendChild(btn);
@@ -727,12 +724,44 @@
     });
   }
 
-  // Boot
+  // Two-Step Navigation: Welcome & Setup -> Camera Studio
+  const welcomeScreen = document.getElementById('welcomeScreen');
+  const studioScreen = document.getElementById('studioScreen');
+  const enterStudioBtn = document.getElementById('enterStudioBtn');
+  const backToSetupBtn = document.getElementById('backToSetupBtn');
+
+  function openCameraStudio() {
+    if (welcomeScreen) welcomeScreen.classList.add('hidden');
+    if (studioScreen) studioScreen.classList.remove('hidden');
+    if (backToSetupBtn) backToSetupBtn.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderStrip();
+    if (!state.stream) {
+      initCamera();
+    }
+    refreshHandsfreePill();
+  }
+
+  function backToSetupScreen() {
+    stopCountdown();
+    if (studioScreen) studioScreen.classList.add('hidden');
+    if (backToSetupBtn) backToSetupBtn.classList.add('hidden');
+    if (welcomeScreen) welcomeScreen.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  if (enterStudioBtn) {
+    enterStudioBtn.addEventListener('click', openCameraStudio);
+  }
+  if (backToSetupBtn) {
+    backToSetupBtn.addEventListener('click', backToSetupScreen);
+  }
+
+  // Boot (stays on Welcome/Setup screen first; camera starts when user clicks Next)
   buildTemplateCards();
   updateSlotUI();
   setModeUI('shoot');
   renderStrip();
-  initCamera();
   loadGallery();
   refreshHandsfreePill();
   initSupabaseWorkflow();
