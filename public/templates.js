@@ -488,7 +488,52 @@ function drawEmojiScatter(ctx, emojis, positions, size = 34) {
   ctx.restore();
 }
 
-function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, onOverlayLoaded }) {
+function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, slotBoxes, onOverlayLoaded }) {
+  // Exact-artwork image template mode (draws exact uploaded image + clips photos into exact cutout windows)
+  if (overlayImageUrl && slotBoxes && Array.isArray(slotBoxes.slots) && slotBoxes.slots.length) {
+    const W = slotBoxes.w || 768;
+    const H = slotBoxes.h || 1024;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw exact uploaded artwork image
+    const cached = OVERLAY_CACHE.get(overlayImageUrl);
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      ctx.drawImage(cached, 0, 0, W, H);
+    } else if (!cached) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (typeof onOverlayLoaded === 'function') onOverlayLoaded();
+      };
+      img.src = overlayImageUrl;
+      OVERLAY_CACHE.set(overlayImageUrl, img);
+    }
+
+    // Draw captured photos directly into exact cutout windows
+    slotBoxes.slots.forEach((box, idx) => {
+      const photo = photos[idx];
+      if (!photo) return;
+      const sx = box.x * W;
+      const sy = box.y * H;
+      const sw = box.w * W;
+      const sh = box.h * H;
+      const sr = box.r || 0;
+      ctx.save();
+      drawRoundedRect(ctx, sx, sy, sw, sh, sr);
+      ctx.clip();
+      drawCoverImage(ctx, photo, sx, sy, sw, sh);
+      ctx.restore();
+    });
+    return;
+  }
+
   const cfg = getLayoutConfig(layout, templateId);
   if (canvas.width !== cfg.W || canvas.height !== cfg.H) {
     canvas.width = cfg.W;

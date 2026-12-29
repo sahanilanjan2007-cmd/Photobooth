@@ -2445,7 +2445,52 @@ function drawEmojiScatter(ctx, emojis, positions, size = 34) {
   ctx.restore();
 }
 
-function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, onOverlayLoaded }) {
+function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, slotBoxes, onOverlayLoaded }) {
+  // Exact-artwork image template mode (draws exact uploaded image + clips photos into exact cutout windows)
+  if (overlayImageUrl && slotBoxes && Array.isArray(slotBoxes.slots) && slotBoxes.slots.length) {
+    const W = slotBoxes.w || 768;
+    const H = slotBoxes.h || 1024;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw exact uploaded artwork image
+    const cached = OVERLAY_CACHE.get(overlayImageUrl);
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      ctx.drawImage(cached, 0, 0, W, H);
+    } else if (!cached) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (typeof onOverlayLoaded === 'function') onOverlayLoaded();
+      };
+      img.src = overlayImageUrl;
+      OVERLAY_CACHE.set(overlayImageUrl, img);
+    }
+
+    // Draw captured photos directly into exact cutout windows
+    slotBoxes.slots.forEach((box, idx) => {
+      const photo = photos[idx];
+      if (!photo) return;
+      const sx = box.x * W;
+      const sy = box.y * H;
+      const sw = box.w * W;
+      const sh = box.h * H;
+      const sr = box.r || 0;
+      ctx.save();
+      drawRoundedRect(ctx, sx, sy, sw, sh, sr);
+      ctx.clip();
+      drawCoverImage(ctx, photo, sx, sy, sw, sh);
+      ctx.restore();
+    });
+    return;
+  }
+
   const cfg = getLayoutConfig(layout, templateId);
   if (canvas.width !== cfg.W || canvas.height !== cfg.H) {
     canvas.width = cfg.W;
@@ -3211,10 +3256,11 @@ window.renderPhotoStrip = renderPhotoStrip;
   <script>
 (() => {
   const DEFAULT_COUNTDOWN_SECONDS = 20;
-  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x2': 2, '1x1': 1 };
+  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x3': 3, '1x2': 2, '1x1': 1 };
   const LAYOUT_LABELS = {
     '1x4': '1×4 Vertical Strip • 4 Photos',
     '2x2': '2×2 Grid Collage • 4 Photos',
+    '1x3': '3-Shot Polaroid Collage • 3 Photos',
     '1x2': '1×2 Duo Strip • 2 Photos',
     '1x1': '1×1 Single Frame • 1 Photo'
   };
@@ -3362,6 +3408,9 @@ window.renderPhotoStrip = renderPhotoStrip;
   }
 
   function getTotalSlots() {
+    if (state.activeTemplateSlotBoxes && Array.isArray(state.activeTemplateSlotBoxes.slots)) {
+      return state.activeTemplateSlotBoxes.slots.length;
+    }
     return LAYOUT_SLOTS[state.layout] || 4;
   }
 
@@ -3413,6 +3462,7 @@ window.renderPhotoStrip = renderPhotoStrip;
       caption: el.stripCaption.value,
       layout: state.layout,
       overlayImageUrl: state.activeTemplateOverlayUrl || null,
+      slotBoxes: state.activeTemplateSlotBoxes || null,
       onOverlayLoaded: () => renderStrip()
     };
     window.renderPhotoStrip(el.stripCanvas, opts);
@@ -3637,6 +3687,7 @@ window.renderPhotoStrip = renderPhotoStrip;
       swatch: row.swatch || 'linear-gradient(135deg, #ec4899, #8b5cf6)',
       defaultCaption: row.default_caption || 'FLASHIFY',
       overlayImageUrl: row.overlay_image_url || null,
+      slotBoxes: row.slot_boxes || null,
       layoutType: row.layout_type || '1x4',
       categorySlug: row.category_slug || 'all'
     };
@@ -3731,10 +3782,11 @@ window.renderPhotoStrip = renderPhotoStrip;
       btn.addEventListener('click', () => {
         state.templateId = tpl.id;
         state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
+        state.activeTemplateSlotBoxes = tpl.slotBoxes || null;
         if (tpl.layoutType && LAYOUT_SLOTS[tpl.layoutType]) {
           state.layout = tpl.layoutType;
           const layoutEl = document.getElementById('layoutMode');
-          if (layoutEl) layoutEl.value = state.layout;
+          if (layoutEl && tpl.layoutType !== '1x3') layoutEl.value = state.layout;
           if (state.currentSlot >= getTotalSlots()) {
             state.currentSlot = 0;
           }
@@ -3868,6 +3920,7 @@ window.renderPhotoStrip = renderPhotoStrip;
       const nextLayout = e.target.value;
       if (LAYOUT_SLOTS[nextLayout]) {
         state.layout = nextLayout;
+        state.activeTemplateSlotBoxes = null;
         if (state.currentSlot >= getTotalSlots()) {
           state.currentSlot = 0;
         }

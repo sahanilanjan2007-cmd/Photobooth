@@ -1,9 +1,10 @@
 (() => {
   const DEFAULT_COUNTDOWN_SECONDS = 20;
-  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x2': 2, '1x1': 1 };
+  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x3': 3, '1x2': 2, '1x1': 1 };
   const LAYOUT_LABELS = {
     '1x4': '1×4 Vertical Strip • 4 Photos',
     '2x2': '2×2 Grid Collage • 4 Photos',
+    '1x3': '3-Shot Polaroid Collage • 3 Photos',
     '1x2': '1×2 Duo Strip • 2 Photos',
     '1x1': '1×1 Single Frame • 1 Photo'
   };
@@ -151,6 +152,9 @@
   }
 
   function getTotalSlots() {
+    if (state.activeTemplateSlotBoxes && Array.isArray(state.activeTemplateSlotBoxes.slots)) {
+      return state.activeTemplateSlotBoxes.slots.length;
+    }
     return LAYOUT_SLOTS[state.layout] || 4;
   }
 
@@ -202,6 +206,7 @@
       caption: el.stripCaption.value,
       layout: state.layout,
       overlayImageUrl: state.activeTemplateOverlayUrl || null,
+      slotBoxes: state.activeTemplateSlotBoxes || null,
       onOverlayLoaded: () => renderStrip()
     };
     window.renderPhotoStrip(el.stripCanvas, opts);
@@ -426,6 +431,7 @@
       swatch: row.swatch || 'linear-gradient(135deg, #ec4899, #8b5cf6)',
       defaultCaption: row.default_caption || 'FLASHIFY',
       overlayImageUrl: row.overlay_image_url || null,
+      slotBoxes: row.slot_boxes || null,
       layoutType: row.layout_type || '1x4',
       categorySlug: row.category_slug || 'all'
     };
@@ -520,10 +526,11 @@
       btn.addEventListener('click', () => {
         state.templateId = tpl.id;
         state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
+        state.activeTemplateSlotBoxes = tpl.slotBoxes || null;
         if (tpl.layoutType && LAYOUT_SLOTS[tpl.layoutType]) {
           state.layout = tpl.layoutType;
           const layoutEl = document.getElementById('layoutMode');
-          if (layoutEl) layoutEl.value = state.layout;
+          if (layoutEl && tpl.layoutType !== '1x3') layoutEl.value = state.layout;
           if (state.currentSlot >= getTotalSlots()) {
             state.currentSlot = 0;
           }
@@ -643,6 +650,7 @@
       const nextLayout = e.target.value;
       if (LAYOUT_SLOTS[nextLayout]) {
         state.layout = nextLayout;
+        state.activeTemplateSlotBoxes = null;
         if (state.currentSlot >= getTotalSlots()) {
           state.currentSlot = 0;
         }
