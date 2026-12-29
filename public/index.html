@@ -101,7 +101,25 @@
           <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
         </div>
         <div class="welcome-picker-layout">
-          <div class="template-grid" id="templateGrid"></div>
+          <div class="template-sections-stack">
+            <!-- Section 1: Fixed Exact-Artwork Templates -->
+            <div id="fixedTemplatesSection" class="template-subsection hidden">
+              <div class="subsection-header">
+                <h3>🔒 Fixed Artwork Templates</h3>
+                <span class="subsection-badge fixed">Exact design — grid won't change</span>
+              </div>
+              <div class="template-grid" id="fixedTemplateGrid"></div>
+            </div>
+
+            <!-- Section 2: Flexible Layout Templates -->
+            <div id="flexibleTemplatesSection" class="template-subsection">
+              <div class="subsection-header">
+                <h3>🔀 Flexible Layout Templates</h3>
+                <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1</span>
+              </div>
+              <div class="template-grid" id="templateGrid"></div>
+            </div>
+          </div>
 
           <aside class="welcome-preview-card" aria-label="Full Template Preview">
             <div class="welcome-preview-head">

@@ -220,7 +220,9 @@
     }
     const previewMeta = document.getElementById('welcomePreviewMeta');
     if (previewMeta) {
-      previewMeta.textContent = LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
+      previewMeta.textContent = state.activeTemplateSlotBoxes
+        ? `🔒 Fixed Artwork • ${getTotalSlots()} Photos`
+        : LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
     }
     const previewTitle = document.getElementById('welcomePreviewTitle');
     if (previewTitle) {
@@ -501,55 +503,89 @@
     }
   }
 
-  // Templates UI
-  function buildTemplateCards(list = loadedTemplates) {
-    el.templateGrid.innerHTML = '';
-    if (!list.length) {
-      el.templateGrid.innerHTML = '<p class="empty-gallery">No templates in this category yet.</p>';
-      return;
-    }
-    list.forEach((tpl) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `template-card ${tpl.id === state.templateId ? 'active' : ''}`;
-      btn.dataset.id = tpl.id;
-      const swatchStyle = tpl.overlayImageUrl
-        ? `background-image: url('${tpl.overlayImageUrl}'); background-size: cover; background-position: center;`
-        : `background: ${tpl.swatch};`;
-      btn.innerHTML = `
-        <div class="template-swatch" style="${swatchStyle}"></div>
-        <div>
-          <div class="template-name">${tpl.name}</div>
-          <div class="template-tag">${tpl.tag}</div>
-        </div>
-      `;
-      btn.addEventListener('click', () => {
-        state.templateId = tpl.id;
-        state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
-        state.activeTemplateSlotBoxes = tpl.slotBoxes || null;
+  // Templates UI — Split into Fixed Artwork vs Flexible Layout sections
+  function createTemplateCard(tpl) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `template-card ${tpl.id === state.templateId ? 'active' : ''}`;
+    btn.dataset.id = tpl.id;
+    const swatchStyle = tpl.overlayImageUrl
+      ? `background-image: url('${tpl.overlayImageUrl}'); background-size: cover; background-position: center;`
+      : `background: ${tpl.swatch};`;
+    btn.innerHTML = `
+      <div class="template-swatch" style="${swatchStyle}"></div>
+      <div>
+        <div class="template-name">${tpl.name}</div>
+        <div class="template-tag">${tpl.tag}</div>
+      </div>
+    `;
+    btn.addEventListener('click', () => {
+      state.templateId = tpl.id;
+      state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
+      state.activeTemplateSlotBoxes = tpl.slotBoxes || null;
+
+      const layoutEl = document.getElementById('layoutMode');
+      if (state.activeTemplateSlotBoxes) {
+        // Fixed artwork template: keep its exact native layout locked
+        state.layout = tpl.layoutType || '2x2';
+        if (layoutEl) layoutEl.disabled = true;
+      } else {
+        if (layoutEl) layoutEl.disabled = false;
         if (tpl.layoutType && LAYOUT_SLOTS[tpl.layoutType]) {
           state.layout = tpl.layoutType;
-          const layoutEl = document.getElementById('layoutMode');
-          if (layoutEl && tpl.layoutType !== '1x3') layoutEl.value = state.layout;
-          if (state.currentSlot >= getTotalSlots()) {
-            state.currentSlot = 0;
-          }
+          if (layoutEl) layoutEl.value = state.layout;
         }
-        el.activeTemplateLabel.textContent = tpl.name;
-        const welcomeNameEl = document.getElementById('welcomeSelectedName');
-        if (welcomeNameEl) welcomeNameEl.textContent = tpl.name;
-        if (!state.captionEdited) {
-          el.stripCaption.value = tpl.defaultCaption;
-        }
-        document.querySelectorAll('.template-card').forEach((c) => {
-          c.classList.toggle('active', c.dataset.id === tpl.id);
-        });
-        updateSlotUI();
-        renderStrip();
-        showToast(`Template selected: ${tpl.name}`);
+      }
+
+      if (state.currentSlot >= getTotalSlots()) {
+        state.currentSlot = 0;
+      }
+      el.activeTemplateLabel.textContent = tpl.name;
+      const welcomeNameEl = document.getElementById('welcomeSelectedName');
+      if (welcomeNameEl) welcomeNameEl.textContent = tpl.name;
+      if (!state.captionEdited) {
+        el.stripCaption.value = tpl.defaultCaption;
+      }
+      document.querySelectorAll('.template-card').forEach((c) => {
+        c.classList.toggle('active', c.dataset.id === tpl.id);
       });
-      el.templateGrid.appendChild(btn);
+      updateSlotUI();
+      renderStrip();
+      showToast(
+        state.activeTemplateSlotBoxes
+          ? `🔒 Fixed template: ${tpl.name}`
+          : `Template selected: ${tpl.name}`
+      );
     });
+    return btn;
+  }
+
+  function buildTemplateCards(list = loadedTemplates) {
+    const fixedSection = document.getElementById('fixedTemplatesSection');
+    const fixedGrid = document.getElementById('fixedTemplateGrid');
+    const flexibleSection = document.getElementById('flexibleTemplatesSection');
+    const flexibleGrid = el.templateGrid;
+
+    if (fixedGrid) fixedGrid.innerHTML = '';
+    flexibleGrid.innerHTML = '';
+
+    const fixedItems = list.filter((tpl) => Boolean(tpl.slotBoxes && tpl.overlayImageUrl));
+    const flexibleItems = list.filter((tpl) => !(tpl.slotBoxes && tpl.overlayImageUrl));
+
+    if (fixedSection && fixedGrid) {
+      fixedSection.classList.toggle('hidden', fixedItems.length === 0);
+      fixedItems.forEach((tpl) => fixedGrid.appendChild(createTemplateCard(tpl)));
+    }
+
+    if (flexibleSection) {
+      flexibleSection.classList.toggle('hidden', flexibleItems.length === 0);
+      flexibleItems.forEach((tpl) => flexibleGrid.appendChild(createTemplateCard(tpl)));
+    }
+
+    if (!fixedItems.length && !flexibleItems.length) {
+      flexibleSection?.classList.remove('hidden');
+      flexibleGrid.innerHTML = '<p class="empty-gallery">No templates in this category yet.</p>';
+    }
   }
 
   // Export & Backend Gallery

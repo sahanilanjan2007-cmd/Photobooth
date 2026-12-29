@@ -478,6 +478,54 @@ h2 {
   align-items: start;
 }
 
+.template-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.template-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subsection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.subsection-header h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  color: #f8fafc;
+}
+
+.subsection-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.subsection-badge.fixed {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.subsection-badge.flexible {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
 .welcome-preview-card {
   background: rgba(15, 16, 22, 0.78);
   border: 1px solid rgba(232, 121, 249, 0.28);
