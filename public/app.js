@@ -1,6 +1,12 @@
 (() => {
   const DEFAULT_COUNTDOWN_SECONDS = 20;
-  const TOTAL_SLOTS = 4;
+  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x2': 2, '1x1': 1 };
+  const LAYOUT_LABELS = {
+    '1x4': '1×4 Vertical Strip • 4 Photos',
+    '2x2': '2×2 Grid Collage • 4 Photos',
+    '1x2': '1×2 Duo Strip • 2 Photos',
+    '1x1': '1×1 Single Frame • 1 Photo'
+  };
   const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.73
 
   const FILTER_CSS = {
@@ -22,6 +28,7 @@
     pendingCaptureDataUrl: null,
     pendingCaptureImg: null,
     templateId: 'rainbow-stars',
+    layout: '1x4',
     filter: 'normal',
     mirrored: true,
     timerId: null,
@@ -143,43 +150,77 @@
     el.reviewBadge.classList.toggle('hidden', !isReview);
   }
 
+  function getTotalSlots() {
+    return LAYOUT_SLOTS[state.layout] || 4;
+  }
+
   function updateSlotUI() {
-    const filledCount = state.photos.filter(Boolean).length;
-    const allDone = filledCount === TOTAL_SLOTS;
+    const totalSlots = getTotalSlots();
+    const activePhotos = state.photos.slice(0, totalSlots);
+    const filledCount = activePhotos.filter(Boolean).length;
+    const allDone = filledCount === totalSlots;
 
     if (allDone) {
-      el.shotBadge.textContent = '4 of 4 Complete ✨';
+      el.shotBadge.textContent = `${totalSlots} of ${totalSlots} Complete ✨`;
       el.statusText.textContent = 'Your strip is ready! Download, save, or start another trip.';
     } else {
-      el.shotBadge.textContent = `Slot ${state.currentSlot + 1} of ${TOTAL_SLOTS}`;
+      el.shotBadge.textContent = `Slot ${state.currentSlot + 1} of ${totalSlots}`;
       el.statusText.textContent = `Ready for ${state.countdownDuration}s timer • Unlimited retakes`;
     }
     el.startTimerBtn.textContent = `⏱️ Start ${state.countdownDuration}s Shot`;
 
-    el.slotDots.forEach((dot, idx) => {
-      dot.classList.toggle('done', Boolean(state.photos[idx]));
-      dot.classList.toggle('active', !allDone && idx === state.currentSlot);
-    });
+    // Dynamically rebuild slot dots for 1, 2, or 4 slots
+    const dotsWrap = document.getElementById('slotDots');
+    if (dotsWrap) {
+      dotsWrap.innerHTML = '';
+      for (let idx = 0; idx < totalSlots; idx++) {
+        const dot = document.createElement('span');
+        dot.className = 'slot-dot';
+        dot.dataset.slot = String(idx);
+        dot.textContent = String(idx + 1);
+        dot.classList.toggle('done', Boolean(state.photos[idx]));
+        dot.classList.toggle('active', !allDone && idx === state.currentSlot);
+        dotsWrap.appendChild(dot);
+      }
+    }
 
     el.downloadBtn.disabled = !allDone;
     el.saveServerBtn.disabled = !allDone;
     el.printBtn.disabled = !allDone;
     el.exportHint.textContent = allDone
-      ? 'All 4 photos captured! Switch templates anytime or export.'
-      : `Capture ${TOTAL_SLOTS - filledCount} more photo${TOTAL_SLOTS - filledCount > 1 ? 's' : ''} to unlock download & save.`;
+      ? `All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} captured! Switch templates anytime or export.`
+      : `Capture ${totalSlots - filledCount} more photo${totalSlots - filledCount > 1 ? 's' : ''} to unlock download & save.`;
 
     el.nextSlotBtn.textContent =
-      state.currentSlot === TOTAL_SLOTS - 1 ? '✨ Finish Strip →' : '✅ Next Slot →';
+      state.currentSlot >= totalSlots - 1 ? '✨ Finish Strip →' : '✅ Next Slot →';
   }
 
   function renderStrip() {
-    window.renderPhotoStrip(el.stripCanvas, {
+    const opts = {
       templateId: state.templateId,
       photos: state.photos,
       caption: el.stripCaption.value,
+      layout: state.layout,
       overlayImageUrl: state.activeTemplateOverlayUrl || null,
       onOverlayLoaded: () => renderStrip()
-    });
+    };
+    window.renderPhotoStrip(el.stripCanvas, opts);
+
+    const previewCanvas = document.getElementById('welcomePreviewCanvas');
+    if (previewCanvas) {
+      window.renderPhotoStrip(previewCanvas, {
+        ...opts,
+        photos: []
+      });
+    }
+    const previewMeta = document.getElementById('welcomePreviewMeta');
+    if (previewMeta) {
+      previewMeta.textContent = LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
+    }
+    const previewTitle = document.getElementById('welcomePreviewTitle');
+    if (previewTitle) {
+      previewTitle.textContent = el.activeTemplateLabel.textContent;
+    }
   }
 
   // Countdown Logic (customizable seconds with device voice + beep)
@@ -292,7 +333,8 @@
 
     renderStrip();
 
-    if (state.currentSlot < TOTAL_SLOTS - 1) {
+    const totalSlots = getTotalSlots();
+    if (state.currentSlot < totalSlots - 1) {
       state.currentSlot += 1;
       setModeUI('shoot');
       updateSlotUI();
@@ -300,7 +342,7 @@
     } else {
       setModeUI('complete');
       updateSlotUI();
-      showToast('All 4 photos captured! Your strip is ready.');
+      showToast(`All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} captured! Your strip is ready.`);
     }
   }
 
@@ -384,6 +426,7 @@
       swatch: row.swatch || 'linear-gradient(135deg, #ec4899, #8b5cf6)',
       defaultCaption: row.default_caption || 'FLASHIFY',
       overlayImageUrl: row.overlay_image_url || null,
+      layoutType: row.layout_type || '1x4',
       categorySlug: row.category_slug || 'all'
     };
   }
@@ -477,6 +520,14 @@
       btn.addEventListener('click', () => {
         state.templateId = tpl.id;
         state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
+        if (tpl.layoutType && LAYOUT_SLOTS[tpl.layoutType]) {
+          state.layout = tpl.layoutType;
+          const layoutEl = document.getElementById('layoutMode');
+          if (layoutEl) layoutEl.value = state.layout;
+          if (state.currentSlot >= getTotalSlots()) {
+            state.currentSlot = 0;
+          }
+        }
         el.activeTemplateLabel.textContent = tpl.name;
         const welcomeNameEl = document.getElementById('welcomeSelectedName');
         if (welcomeNameEl) welcomeNameEl.textContent = tpl.name;
@@ -486,6 +537,7 @@
         document.querySelectorAll('.template-card').forEach((c) => {
           c.classList.toggle('active', c.dataset.id === tpl.id);
         });
+        updateSlotUI();
         renderStrip();
         showToast(`Template selected: ${tpl.name}`);
       });
@@ -582,6 +634,22 @@
   if (bgEffectSelect && bgEffectsLayer) {
     bgEffectSelect.addEventListener('change', (e) => {
       bgEffectsLayer.className = `bg-effects-layer bg-${e.target.value}`;
+    });
+  }
+
+  const layoutModeSelect = document.getElementById('layoutMode');
+  if (layoutModeSelect) {
+    layoutModeSelect.addEventListener('change', (e) => {
+      const nextLayout = e.target.value;
+      if (LAYOUT_SLOTS[nextLayout]) {
+        state.layout = nextLayout;
+        if (state.currentSlot >= getTotalSlots()) {
+          state.currentSlot = 0;
+        }
+        updateSlotUI();
+        renderStrip();
+        showToast(`Layout set to ${nextLayout.replace('x', '×')}`);
+      }
     });
   }
 

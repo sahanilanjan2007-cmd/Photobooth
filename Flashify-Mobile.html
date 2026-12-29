@@ -434,7 +434,7 @@ h2 {
 
 .setup-preferences-card {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   background: rgba(24, 26, 36, 0.88);
   backdrop-filter: blur(12px);
@@ -482,21 +482,95 @@ h2 {
   box-shadow: var(--shadow);
 }
 
+.welcome-picker-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.welcome-preview-card {
+  background: rgba(15, 16, 22, 0.78);
+  border: 1px solid rgba(232, 121, 249, 0.28);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+}
+
+.welcome-preview-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.preview-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f5d0fe;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(232, 121, 249, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.welcome-preview-head h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 1.2rem;
+  color: #ffffff;
+}
+
+.preview-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.welcome-preview-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #0b0c12;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#welcomePreviewCanvas {
+  width: 100%;
+  max-width: 240px;
+  max-height: 520px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
 .welcome-cta-bar {
-  position: sticky;
-  bottom: 16px;
+  position: static;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   background: rgba(24, 26, 36, 0.94);
-  backdrop-filter: blur(14px);
   border: 1px solid rgba(232, 121, 249, 0.4);
   border-radius: var(--radius);
-  padding: 14px 20px;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
-  z-index: 20;
+  padding: 18px 24px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  margin-top: 6px;
   flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .setup-preferences-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .welcome-picker-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .selected-summary {
@@ -1260,6 +1334,16 @@ h2 {
         </div>
 
         <div class="setup-field">
+          <label for="layoutMode">🖼️ Slot Layout</label>
+          <select id="layoutMode" class="setup-select">
+            <option value="1x4" selected>1×4 Vertical Strip (4 Photos)</option>
+            <option value="2x2">2×2 Grid Collage (4 Photos)</option>
+            <option value="1x2">1×2 Duo Strip (2 Photos)</option>
+            <option value="1x1">1×1 Single Frame (1 Photo)</option>
+          </select>
+        </div>
+
+        <div class="setup-field">
           <label for="timerDuration">⏱️ Shot Timer</label>
           <select id="timerDuration" class="setup-select">
             <option value="20" selected>20 Seconds</option>
@@ -1289,7 +1373,20 @@ h2 {
         <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
           <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
         </div>
-        <div class="template-grid" id="templateGrid"></div>
+        <div class="welcome-picker-layout">
+          <div class="template-grid" id="templateGrid"></div>
+
+          <aside class="welcome-preview-card" aria-label="Full Template Preview">
+            <div class="welcome-preview-head">
+              <span class="preview-pill">Full Template Preview</span>
+              <h3 id="welcomePreviewTitle">Rainbow Starry Dream</h3>
+              <p id="welcomePreviewMeta" class="preview-meta">1×4 Vertical Strip • 4 Photos</p>
+            </div>
+            <div class="welcome-preview-canvas-wrap">
+              <canvas id="welcomePreviewCanvas" width="600" height="1760"></canvas>
+            </div>
+          </aside>
+        </div>
       </div>
 
       <!-- Sticky Continue Bar -->
@@ -1989,6 +2086,103 @@ const STRIP_TEMPLATES = [
     tag: 'Pinterest • iOS Memories',
     swatch: 'linear-gradient(135deg, #efefef, #dcdcdc)',
     defaultCaption: 'TODAY • 8:15 PM'
+  },
+  // 12 Illustrated Templates (from uploaded PDFs)
+  {
+    id: 'pastel-scallop-ribbon',
+    name: 'Pastel Scallop Ribbon',
+    tag: '1×4 Strip • Scallop & Bows',
+    swatch: 'linear-gradient(180deg, #fbcfe8 0%, #fef08a 33%, #bae6fd 66%, #a7f3d0 100%)',
+    defaultCaption: 'SWEET DAY',
+    layoutType: '1x4'
+  },
+  {
+    id: 'retro-fruit-checker',
+    name: 'Retro Fruit Checker',
+    tag: '1×4 Strip • Strawberry & Cherry',
+    swatch: 'linear-gradient(135deg, #fb923c, #ec4899, #14b8a6, #facc15)',
+    defaultCaption: 'BERRY CUTE',
+    layoutType: '1x4'
+  },
+  {
+    id: 'pink-love-letters',
+    name: 'Pink Love Letters',
+    tag: '1×4 Strip • Hearts & Roses',
+    swatch: 'linear-gradient(180deg, #fce7f3, #fbcfe8, #f9a8d4)',
+    defaultCaption: 'LOVE NOTES',
+    layoutType: '1x4'
+  },
+  {
+    id: 'crimson-birds-roses',
+    name: 'Crimson Birds & Roses',
+    tag: '1×4 Strip • Pearl & Flowers',
+    swatch: 'linear-gradient(160deg, #db2777, #f43f5e, #fb923c)',
+    defaultCaption: 'ROMANTIC MOOD',
+    layoutType: '1x4'
+  },
+  {
+    id: 'happy-sunshine-friends',
+    name: 'Happy Sunshine Friends',
+    tag: '1×4 Strip • Rainbow & Paws',
+    swatch: 'linear-gradient(180deg, #fef9c3, #e0f2fe, #ccfbf1)',
+    defaultCaption: 'GOOD VIBES',
+    layoutType: '1x4'
+  },
+  {
+    id: 'pastel-kitten-camera',
+    name: 'Pastel Kitten & Camera',
+    tag: '2×2 Grid • Clouds & Paws',
+    swatch: 'linear-gradient(135deg, #fce7f3, #e9d5ff, #dbeafe)',
+    defaultCaption: 'MEOW & FLASH',
+    layoutType: '2x2'
+  },
+  {
+    id: 'bear-bakery-cafe',
+    name: 'Bear Bakery Cafe',
+    tag: '2×2 Grid • Beige Gingham',
+    swatch: 'repeating-conic-gradient(#e7d3be 0% 25%, #fdf6ee 0% 50%) 0 0 / 16px 16px',
+    defaultCaption: 'BAKERY MOOD',
+    layoutType: '2x2'
+  },
+  {
+    id: 'y2k-bunny-flipphone',
+    name: 'Y2K Bunny Flip-Phone',
+    tag: '1×4 Strip • Pink Checker',
+    swatch: 'linear-gradient(135deg, #fbcfe8, #bae6fd, #e9d5ff)',
+    defaultCaption: 'Y2K VIBES',
+    layoutType: '1x4'
+  },
+  {
+    id: 'cottagecore-frog',
+    name: 'Cottagecore Frog & Leaf',
+    tag: '2×2 Grid • Mushrooms & Bees',
+    swatch: 'linear-gradient(180deg, #dcfce7, #d1fae5)',
+    defaultCaption: 'FROG GARDEN',
+    layoutType: '2x2'
+  },
+  {
+    id: 'red-bow-kitty-milk',
+    name: 'Red Bow Kitty & Milk',
+    tag: '2×2 Grid • Polka & Gingham',
+    swatch: 'linear-gradient(135deg, #dbeafe 0 50%, #fecdd3 50% 100%)',
+    defaultCaption: 'KITTY CLUB',
+    layoutType: '2x2'
+  },
+  {
+    id: 'sky-blue-robocat',
+    name: 'Sky-Blue Robo-Cat',
+    tag: '2×2 Grid • Clouds & Bells',
+    swatch: 'linear-gradient(180deg, #7dd3fc, #38bdf8, #bae6fd)',
+    defaultCaption: 'FUTURE FRIENDS',
+    layoutType: '2x2'
+  },
+  {
+    id: 'sakura-cat-cloudpup',
+    name: 'Sakura Cat & Cloud Pup',
+    tag: '2×2 Grid • Twilight Pastel',
+    swatch: 'linear-gradient(135deg, #e9d5ff, #fce7f3, #dbeafe)',
+    defaultCaption: 'DREAMY SAKURA',
+    layoutType: '2x2'
   }
 ];
 
@@ -2162,23 +2356,107 @@ function drawOverlayIfReady(ctx, overlayImageUrl, W, H, onReady) {
   }
 }
 
-function renderPhotoStrip(canvas, { templateId, photos, caption, overlayImageUrl, onOverlayLoaded }) {
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width;   // 600
-  const H = canvas.height;  // 1760
-  ctx.clearRect(0, 0, W, H);
+function getLayoutConfig(layout, templateId) {
+  const mode = layout || '1x4';
+  const sidePad = templateId === 'film-35mm' ? 92 : 56;
 
-  const slotX = templateId === 'film-35mm' ? 92 : 56;
-  const slotW = W - slotX * 2;
+  if (mode === '2x2') {
+    const W = 980;
+    const H = 1220;
+    const padX = templateId === 'film-35mm' ? 88 : 56;
+    const gap = 28;
+    const topOffset = 100;
+    const slotW = (W - padX * 2 - gap) / 2;
+    const slotH = 440;
+    return {
+      W,
+      H,
+      slots: [
+        { x: padX, y: topOffset, w: slotW, h: slotH },
+        { x: padX + slotW + gap, y: topOffset, w: slotW, h: slotH },
+        { x: padX, y: topOffset + slotH + gap, w: slotW, h: slotH },
+        { x: padX + slotW + gap, y: topOffset + slotH + gap, w: slotW, h: slotH }
+      ],
+      footerY: topOffset + slotH * 2 + gap + 68
+    };
+  }
+
+  if (mode === '1x2') {
+    const W = 600;
+    const H = 980;
+    const slotW = W - sidePad * 2;
+    const slotH = 360;
+    const gap = 36;
+    const topOffset = 72;
+    return {
+      W,
+      H,
+      slots: [
+        { x: sidePad, y: topOffset, w: slotW, h: slotH },
+        { x: sidePad, y: topOffset + slotH + gap, w: slotW, h: slotH }
+      ],
+      footerY: topOffset + slotH * 2 + gap + 68
+    };
+  }
+
+  if (mode === '1x1') {
+    const W = 720;
+    const H = 860;
+    const pad = templateId === 'film-35mm' ? 92 : 56;
+    const slotW = W - pad * 2;
+    const slotH = 600;
+    const topOffset = 68;
+    return {
+      W,
+      H,
+      slots: [{ x: pad, y: topOffset, w: slotW, h: slotH }],
+      footerY: topOffset + slotH + 80
+    };
+  }
+
+  // Default: 1x4 vertical strip
+  const W = 600;
+  const H = 1760;
+  const slotW = W - sidePad * 2;
   const slotH = 340;
   const slotGap = 32;
   const topOffset = 68;
-  const slots = [0, 1, 2, 3].map((i) => ({
-    x: slotX,
-    y: topOffset + i * (slotH + slotGap),
-    w: slotW,
-    h: slotH
-  }));
+  return {
+    W,
+    H,
+    slots: [0, 1, 2, 3].map((i) => ({
+      x: sidePad,
+      y: topOffset + i * (slotH + slotGap),
+      w: slotW,
+      h: slotH
+    })),
+    footerY: topOffset + 4 * (slotH + slotGap) + 64
+  };
+}
+
+function drawEmojiScatter(ctx, emojis, positions, size = 34) {
+  ctx.save();
+  ctx.font = `${size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  positions.forEach(([x, y], i) => {
+    ctx.fillText(emojis[i % emojis.length], x, y);
+  });
+  ctx.restore();
+}
+
+function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, onOverlayLoaded }) {
+  const cfg = getLayoutConfig(layout, templateId);
+  if (canvas.width !== cfg.W || canvas.height !== cfg.H) {
+    canvas.width = cfg.W;
+    canvas.height = cfg.H;
+  }
+  const ctx = canvas.getContext('2d');
+  const W = cfg.W;
+  const H = cfg.H;
+  const slots = cfg.slots;
+  const footerY = cfg.footerY;
+  ctx.clearRect(0, 0, W, H);
 
   const rand = seededRandom(42026);
   const dateLabel = new Date().toLocaleDateString('en-US', {
@@ -2509,8 +2787,119 @@ function renderPhotoStrip(canvas, { templateId, photos, caption, overlayImageUrl
   } else if (templateId === 'ios-photo-cards') {
     ctx.fillStyle = '#ededed';
     ctx.fillRect(0, 0, W, H);
-    drawChromeStar(ctx, 535, 420, 42);
-    drawChromeStar(ctx, 68, 1260, 42);
+    drawChromeStar(ctx, W - 55, H * 0.25, 42);
+    drawChromeStar(ctx, 55, H * 0.72, 42);
+  } else if (templateId === 'pastel-scallop-ribbon') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#ffe4f1');
+    grad.addColorStop(0.35, '#fef9c3');
+    grad.addColorStop(0.7, '#e0f2fe');
+    grad.addColorStop(1, '#dcfce7');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    const colors = ['#f9a8d4', '#fde047', '#93c5fd', '#86efac'];
+    for (let x = 20; x < W; x += 48) {
+      ctx.fillStyle = colors[(x / 48) % colors.length | 0];
+      ctx.beginPath(); ctx.arc(x, 10, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, H - 10, 22, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let y = 24; y < H; y += 52) {
+      ctx.fillStyle = colors[(y / 52) % colors.length | 0];
+      ctx.beginPath(); ctx.arc(10, y, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(W - 10, y, 20, 0, Math.PI * 2); ctx.fill();
+    }
+    drawEmojiScatter(ctx, ['🎀', '☁️', '⭐', '🌸', '💖'], [[40, 40], [W - 40, 44], [38, H * 0.5], [W - 38, H * 0.5], [44, H - 40], [W - 44, H - 40]], 30);
+  } else if (templateId === 'retro-fruit-checker') {
+    const c = 24;
+    for (let y = 0; y < H; y += c) {
+      for (let x = 0; x < W; x += c) {
+        const edge = x < 42 || x > W - 42 || y < 42 || y > H - 42;
+        if (edge) {
+          ctx.fillStyle = ((x / c) + (y / c)) % 2 === 0 ? '#ec4899' : '#ffffff';
+        } else {
+          ctx.fillStyle = (Math.floor(y / 220) % 2 === 0) ? '#fb923c' : '#14b8a6';
+        }
+        ctx.fillRect(x, y, c, c);
+      }
+    }
+    drawEmojiScatter(ctx, ['🍓', '🍒', '🌼', '🎀', '⭐', '☁️'], [[42, 42], [W - 44, 44], [34, H * 0.3], [W - 34, H * 0.5], [42, H * 0.75], [W - 42, H - 42]], 34);
+  } else if (templateId === 'pink-love-letters') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#fce7f3');
+    grad.addColorStop(0.5, '#fbcfe8');
+    grad.addColorStop(1, '#f9a8d4');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+    drawEmojiScatter(ctx, ['💌', '🌹', '🎀', '💖', '🏹', '✨'], [[42, 42], [W - 44, 42], [32, H * 0.33], [W - 32, H * 0.45], [32, H * 0.72], [W - 42, H - 42], [44, H - 42]], 32);
+  } else if (templateId === 'crimson-birds-roses') {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#db2777');
+    grad.addColorStop(0.5, '#f43f5e');
+    grad.addColorStop(1, '#fb923c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🐦', '🌹', '💖', '🎀', '✨', '💌'], [[W / 2, 34], [40, 42], [W - 42, 42], [34, H * 0.4], [W - 34, H * 0.55], [46, H - 44], [W - 46, H - 44]], 34);
+  } else if (templateId === 'happy-sunshine-friends') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#fef9c3');
+    grad.addColorStop(0.5, '#e0f2fe');
+    grad.addColorStop(1, '#ccfbf1');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🌞', '🌈', '🐾', '😊', '🧸', '🐱', '🐶', '🎀'], [[48, 38], [W / 2, 32], [W - 48, 38], [32, H * 0.36], [W - 32, H * 0.36], [32, H * 0.7], [W - 32, H * 0.7], [60, H - 44], [W - 60, H - 44]], 34);
+  } else if (templateId === 'pastel-kitten-camera') {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#fce7f3');
+    grad.addColorStop(0.5, '#e9d5ff');
+    grad.addColorStop(1, '#dbeafe');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🐱', '📸', '🐶', '🌈', '🍓', '☁️', '💖', '⭐'], [[110, 56], [W - 140, 56], [W - 70, 56], [36, H * 0.32], [W - 36, H * 0.45], [88, H - 56], [W - 88, H - 56]], 42);
+  } else if (templateId === 'bear-bakery-cafe') {
+    drawGingham(ctx, W, H, '#f4e8d8', '#ead7c1', 28);
+    drawEmojiScatter(ctx, ['🧸', '🥐', '☕', '🍰', '🍓', '🎀', '🍞'], [[100, 56], [W - 100, 56], [38, H * 0.35], [W - 38, H * 0.45], [88, H - 52], [W - 88, H - 52], [W / 2, H * 0.5]], 42);
+  } else if (templateId === 'y2k-bunny-flipphone') {
+    drawGingham(ctx, W, H, '#fde4f2', '#fbcfe8', 22);
+    const inner = ctx.createLinearGradient(34, 34, W - 34, H - 34);
+    inner.addColorStop(0, '#fce7f3');
+    inner.addColorStop(0.5, '#dbeafe');
+    inner.addColorStop(1, '#f3e8ff');
+    ctx.fillStyle = inner;
+    ctx.fillRect(28, 28, W - 56, H - 56);
+    drawEmojiScatter(ctx, ['🐰', '📱', '💿', '🦋', '📼', '🎀', '📸', '⭐'], [[46, 44], [W - 46, 44], [32, H * 0.35], [W - 32, H * 0.35], [32, H * 0.68], [W - 32, H * 0.68], [56, H - 44], [W - 56, H - 44]], 34);
+  } else if (templateId === 'cottagecore-frog') {
+    ctx.fillStyle = '#e0f2e1';
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🐸', '🍄', '🐝', '🌼', '🍓', '🐌', '🍀', '🎀'], [[110, 58], [W - 110, 58], [38, H * 0.36], [W - 38, H * 0.46], [88, H - 54], [W - 88, H - 54]], 42);
+  } else if (templateId === 'red-bow-kitty-milk') {
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    for (let y = 16; y < H; y += 34) {
+      for (let x = 16; x < W; x += 34) {
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    drawEmojiScatter(ctx, ['🐱', '🎀', '🍎', '🥛', '📸', '🐾', '❤️'], [[110, 58], [W / 2, 60], [W - 100, 58], [38, H * 0.45], [W - 38, H * 0.45], [90, H - 56], [W - 90, H - 56]], 42);
+  } else if (templateId === 'sky-blue-robocat') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#5bbbff');
+    grad.addColorStop(0.55, '#8bd2ff');
+    grad.addColorStop(1, '#d6f1ff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🤖', '🔔', '☁️', '📸', '⭐', '🥞', '✨'], [[110, 58], [W - 110, 58], [38, H * 0.35], [W - 38, H * 0.35], [88, H - 56], [W - 88, H - 56], [W / 2, H * 0.5]], 42);
+  } else if (templateId === 'sakura-cat-cloudpup') {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#e9d5ff');
+    grad.addColorStop(0.45, '#fce7f3');
+    grad.addColorStop(1, '#dbeafe');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    drawEmojiScatter(ctx, ['🌸', '🐱', '🐶', '🌙', '📸', '☁️', '✨', '🎀'], [[110, 58], [W - 110, 58], [38, H * 0.42], [W - 38, H * 0.42], [90, H - 54], [W - 90, H - 54], [W / 2, H * 0.5]], 42);
   }
 
   // 2. Draw 4 Photo Slots
@@ -2704,8 +3093,7 @@ function renderPhotoStrip(canvas, { templateId, photos, caption, overlayImageUrl
   });
 
   // 3. Footer Caption & Date
-  const footerY = topOffset + 4 * (slotH + slotGap) + 64;
-  const displayCaption = (caption || 'MOOD SHOT').trim();
+  const displayCaption = (caption || 'FLASHIFY').trim();
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -2823,7 +3211,13 @@ window.renderPhotoStrip = renderPhotoStrip;
   <script>
 (() => {
   const DEFAULT_COUNTDOWN_SECONDS = 20;
-  const TOTAL_SLOTS = 4;
+  const LAYOUT_SLOTS = { '1x4': 4, '2x2': 4, '1x2': 2, '1x1': 1 };
+  const LAYOUT_LABELS = {
+    '1x4': '1×4 Vertical Strip • 4 Photos',
+    '2x2': '2×2 Grid Collage • 4 Photos',
+    '1x2': '1×2 Duo Strip • 2 Photos',
+    '1x1': '1×1 Single Frame • 1 Photo'
+  };
   const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.73
 
   const FILTER_CSS = {
@@ -2845,6 +3239,7 @@ window.renderPhotoStrip = renderPhotoStrip;
     pendingCaptureDataUrl: null,
     pendingCaptureImg: null,
     templateId: 'rainbow-stars',
+    layout: '1x4',
     filter: 'normal',
     mirrored: true,
     timerId: null,
@@ -2966,43 +3361,77 @@ window.renderPhotoStrip = renderPhotoStrip;
     el.reviewBadge.classList.toggle('hidden', !isReview);
   }
 
+  function getTotalSlots() {
+    return LAYOUT_SLOTS[state.layout] || 4;
+  }
+
   function updateSlotUI() {
-    const filledCount = state.photos.filter(Boolean).length;
-    const allDone = filledCount === TOTAL_SLOTS;
+    const totalSlots = getTotalSlots();
+    const activePhotos = state.photos.slice(0, totalSlots);
+    const filledCount = activePhotos.filter(Boolean).length;
+    const allDone = filledCount === totalSlots;
 
     if (allDone) {
-      el.shotBadge.textContent = '4 of 4 Complete ✨';
+      el.shotBadge.textContent = `${totalSlots} of ${totalSlots} Complete ✨`;
       el.statusText.textContent = 'Your strip is ready! Download, save, or start another trip.';
     } else {
-      el.shotBadge.textContent = `Slot ${state.currentSlot + 1} of ${TOTAL_SLOTS}`;
+      el.shotBadge.textContent = `Slot ${state.currentSlot + 1} of ${totalSlots}`;
       el.statusText.textContent = `Ready for ${state.countdownDuration}s timer • Unlimited retakes`;
     }
     el.startTimerBtn.textContent = `⏱️ Start ${state.countdownDuration}s Shot`;
 
-    el.slotDots.forEach((dot, idx) => {
-      dot.classList.toggle('done', Boolean(state.photos[idx]));
-      dot.classList.toggle('active', !allDone && idx === state.currentSlot);
-    });
+    // Dynamically rebuild slot dots for 1, 2, or 4 slots
+    const dotsWrap = document.getElementById('slotDots');
+    if (dotsWrap) {
+      dotsWrap.innerHTML = '';
+      for (let idx = 0; idx < totalSlots; idx++) {
+        const dot = document.createElement('span');
+        dot.className = 'slot-dot';
+        dot.dataset.slot = String(idx);
+        dot.textContent = String(idx + 1);
+        dot.classList.toggle('done', Boolean(state.photos[idx]));
+        dot.classList.toggle('active', !allDone && idx === state.currentSlot);
+        dotsWrap.appendChild(dot);
+      }
+    }
 
     el.downloadBtn.disabled = !allDone;
     el.saveServerBtn.disabled = !allDone;
     el.printBtn.disabled = !allDone;
     el.exportHint.textContent = allDone
-      ? 'All 4 photos captured! Switch templates anytime or export.'
-      : `Capture ${TOTAL_SLOTS - filledCount} more photo${TOTAL_SLOTS - filledCount > 1 ? 's' : ''} to unlock download & save.`;
+      ? `All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} captured! Switch templates anytime or export.`
+      : `Capture ${totalSlots - filledCount} more photo${totalSlots - filledCount > 1 ? 's' : ''} to unlock download & save.`;
 
     el.nextSlotBtn.textContent =
-      state.currentSlot === TOTAL_SLOTS - 1 ? '✨ Finish Strip →' : '✅ Next Slot →';
+      state.currentSlot >= totalSlots - 1 ? '✨ Finish Strip →' : '✅ Next Slot →';
   }
 
   function renderStrip() {
-    window.renderPhotoStrip(el.stripCanvas, {
+    const opts = {
       templateId: state.templateId,
       photos: state.photos,
       caption: el.stripCaption.value,
+      layout: state.layout,
       overlayImageUrl: state.activeTemplateOverlayUrl || null,
       onOverlayLoaded: () => renderStrip()
-    });
+    };
+    window.renderPhotoStrip(el.stripCanvas, opts);
+
+    const previewCanvas = document.getElementById('welcomePreviewCanvas');
+    if (previewCanvas) {
+      window.renderPhotoStrip(previewCanvas, {
+        ...opts,
+        photos: []
+      });
+    }
+    const previewMeta = document.getElementById('welcomePreviewMeta');
+    if (previewMeta) {
+      previewMeta.textContent = LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
+    }
+    const previewTitle = document.getElementById('welcomePreviewTitle');
+    if (previewTitle) {
+      previewTitle.textContent = el.activeTemplateLabel.textContent;
+    }
   }
 
   // Countdown Logic (customizable seconds with device voice + beep)
@@ -3115,7 +3544,8 @@ window.renderPhotoStrip = renderPhotoStrip;
 
     renderStrip();
 
-    if (state.currentSlot < TOTAL_SLOTS - 1) {
+    const totalSlots = getTotalSlots();
+    if (state.currentSlot < totalSlots - 1) {
       state.currentSlot += 1;
       setModeUI('shoot');
       updateSlotUI();
@@ -3123,7 +3553,7 @@ window.renderPhotoStrip = renderPhotoStrip;
     } else {
       setModeUI('complete');
       updateSlotUI();
-      showToast('All 4 photos captured! Your strip is ready.');
+      showToast(`All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} captured! Your strip is ready.`);
     }
   }
 
@@ -3207,6 +3637,7 @@ window.renderPhotoStrip = renderPhotoStrip;
       swatch: row.swatch || 'linear-gradient(135deg, #ec4899, #8b5cf6)',
       defaultCaption: row.default_caption || 'FLASHIFY',
       overlayImageUrl: row.overlay_image_url || null,
+      layoutType: row.layout_type || '1x4',
       categorySlug: row.category_slug || 'all'
     };
   }
@@ -3300,6 +3731,14 @@ window.renderPhotoStrip = renderPhotoStrip;
       btn.addEventListener('click', () => {
         state.templateId = tpl.id;
         state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
+        if (tpl.layoutType && LAYOUT_SLOTS[tpl.layoutType]) {
+          state.layout = tpl.layoutType;
+          const layoutEl = document.getElementById('layoutMode');
+          if (layoutEl) layoutEl.value = state.layout;
+          if (state.currentSlot >= getTotalSlots()) {
+            state.currentSlot = 0;
+          }
+        }
         el.activeTemplateLabel.textContent = tpl.name;
         const welcomeNameEl = document.getElementById('welcomeSelectedName');
         if (welcomeNameEl) welcomeNameEl.textContent = tpl.name;
@@ -3309,6 +3748,7 @@ window.renderPhotoStrip = renderPhotoStrip;
         document.querySelectorAll('.template-card').forEach((c) => {
           c.classList.toggle('active', c.dataset.id === tpl.id);
         });
+        updateSlotUI();
         renderStrip();
         showToast(`Template selected: ${tpl.name}`);
       });
@@ -3419,6 +3859,22 @@ window.renderPhotoStrip = renderPhotoStrip;
   if (bgEffectSelect && bgEffectsLayer) {
     bgEffectSelect.addEventListener('change', (e) => {
       bgEffectsLayer.className = `bg-effects-layer bg-${e.target.value}`;
+    });
+  }
+
+  const layoutModeSelect = document.getElementById('layoutMode');
+  if (layoutModeSelect) {
+    layoutModeSelect.addEventListener('change', (e) => {
+      const nextLayout = e.target.value;
+      if (LAYOUT_SLOTS[nextLayout]) {
+        state.layout = nextLayout;
+        if (state.currentSlot >= getTotalSlots()) {
+          state.currentSlot = 0;
+        }
+        updateSlotUI();
+        renderStrip();
+        showToast(`Layout set to ${nextLayout.replace('x', '×')}`);
+      }
     });
   }
 

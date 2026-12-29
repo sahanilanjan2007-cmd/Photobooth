@@ -423,7 +423,7 @@ h2 {
 
 .setup-preferences-card {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   background: rgba(24, 26, 36, 0.88);
   backdrop-filter: blur(12px);
@@ -471,21 +471,95 @@ h2 {
   box-shadow: var(--shadow);
 }
 
+.welcome-picker-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.welcome-preview-card {
+  background: rgba(15, 16, 22, 0.78);
+  border: 1px solid rgba(232, 121, 249, 0.28);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+}
+
+.welcome-preview-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.preview-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f5d0fe;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(232, 121, 249, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.welcome-preview-head h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 1.2rem;
+  color: #ffffff;
+}
+
+.preview-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.welcome-preview-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #0b0c12;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#welcomePreviewCanvas {
+  width: 100%;
+  max-width: 240px;
+  max-height: 520px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
 .welcome-cta-bar {
-  position: sticky;
-  bottom: 16px;
+  position: static;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   background: rgba(24, 26, 36, 0.94);
-  backdrop-filter: blur(14px);
   border: 1px solid rgba(232, 121, 249, 0.4);
   border-radius: var(--radius);
-  padding: 14px 20px;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
-  z-index: 20;
+  padding: 18px 24px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  margin-top: 6px;
   flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .setup-preferences-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .welcome-picker-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .selected-summary {

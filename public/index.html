@@ -61,6 +61,16 @@
         </div>
 
         <div class="setup-field">
+          <label for="layoutMode">🖼️ Slot Layout</label>
+          <select id="layoutMode" class="setup-select">
+            <option value="1x4" selected>1×4 Vertical Strip (4 Photos)</option>
+            <option value="2x2">2×2 Grid Collage (4 Photos)</option>
+            <option value="1x2">1×2 Duo Strip (2 Photos)</option>
+            <option value="1x1">1×1 Single Frame (1 Photo)</option>
+          </select>
+        </div>
+
+        <div class="setup-field">
           <label for="timerDuration">⏱️ Shot Timer</label>
           <select id="timerDuration" class="setup-select">
             <option value="20" selected>20 Seconds</option>
@@ -90,7 +100,20 @@
         <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
           <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
         </div>
-        <div class="template-grid" id="templateGrid"></div>
+        <div class="welcome-picker-layout">
+          <div class="template-grid" id="templateGrid"></div>
+
+          <aside class="welcome-preview-card" aria-label="Full Template Preview">
+            <div class="welcome-preview-head">
+              <span class="preview-pill">Full Template Preview</span>
+              <h3 id="welcomePreviewTitle">Rainbow Starry Dream</h3>
+              <p id="welcomePreviewMeta" class="preview-meta">1×4 Vertical Strip • 4 Photos</p>
+            </div>
+            <div class="welcome-preview-canvas-wrap">
+              <canvas id="welcomePreviewCanvas" width="600" height="1760"></canvas>
+            </div>
+          </aside>
+        </div>
       </div>
 
       <!-- Sticky Continue Bar -->
