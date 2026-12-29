@@ -10,6 +10,23 @@ const DATA_DIR = path.join(__dirname, 'data');
 const STRIPS_DIR = path.join(__dirname, 'saved-strips');
 const METADATA_FILE = path.join(DATA_DIR, 'strips.json');
 
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://uimvrskcqpectjumsoio.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_-lLxqJqdFeCV-Publc0-CQ_wnyLptvV';
+
+async function supabaseSelect(tableAndQuery) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${tableAndQuery}`, {
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+    }
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase error ${res.status}`);
+  }
+  return res.json();
+}
+
 // Ensure storage directories exist
 for (const dir of [DATA_DIR, STRIPS_DIR]) {
   if (!fs.existsSync(dir)) {
@@ -41,6 +58,33 @@ function writeMetadata(items) {
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, app: 'Flashify Photobooth', time: new Date().toISOString() });
+});
+
+// Fetch template categories from Supabase
+app.get('/api/categories', async (_req, res) => {
+  try {
+    const categories = await supabaseSelect('template_categories?select=*&order=sort_order.asc');
+    res.json({ categories, source: 'supabase' });
+  } catch (err) {
+    res.status(502).json({ error: err.message, categories: [] });
+  }
+});
+
+// Fetch active templates from Supabase (optionally filtered by category slug)
+app.get('/api/templates', async (req, res) => {
+  const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+  const filter =
+    category && category !== 'all'
+      ? `category_slug=eq.${encodeURIComponent(category)}&`
+      : '';
+  try {
+    const templates = await supabaseSelect(
+      `templates?${filter}is_active=eq.true&order=sort_order.asc`
+    );
+    res.json({ templates, source: 'supabase' });
+  } catch (err) {
+    res.status(502).json({ error: err.message, templates: [] });
+  }
 });
 
 // List saved photo strips

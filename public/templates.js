@@ -282,7 +282,27 @@ function drawChromeStar(ctx, cx, cy, r = 34) {
   ctx.restore();
 }
 
-function renderPhotoStrip(canvas, { templateId, photos, caption }) {
+const OVERLAY_CACHE = new Map();
+
+function drawOverlayIfReady(ctx, overlayImageUrl, W, H, onReady) {
+  if (!overlayImageUrl) return;
+  const cached = OVERLAY_CACHE.get(overlayImageUrl);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    ctx.drawImage(cached, 0, 0, W, H);
+    return;
+  }
+  if (!cached) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (typeof onReady === 'function') onReady();
+    };
+    img.src = overlayImageUrl;
+    OVERLAY_CACHE.set(overlayImageUrl, img);
+  }
+}
+
+function renderPhotoStrip(canvas, { templateId, photos, caption, overlayImageUrl, onOverlayLoaded }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;   // 600
   const H = canvas.height;  // 1760
@@ -925,10 +945,15 @@ function renderPhotoStrip(canvas, { templateId, photos, caption }) {
     ctx.fillText(displayCaption.toUpperCase(), W / 2, footerY + 8);
     ctx.font = '600 18px "Outfit", sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText(`MOOD SHOT PHOTOBOOTH • ${dateLabel}`, W / 2, footerY + 46);
+    ctx.fillText(`FLASHIFY • ${dateLabel}`, W / 2, footerY + 46);
   }
 
   ctx.restore();
+
+  // If this template uses a custom PNG overlay uploaded to Supabase Storage, draw it on top
+  if (overlayImageUrl) {
+    drawOverlayIfReady(ctx, overlayImageUrl, W, H, onOverlayLoaded);
+  }
 }
 
 window.STRIP_TEMPLATES = STRIP_TEMPLATES;

@@ -195,8 +195,11 @@
         <!-- Template Picker Section -->
         <div class="templates-section">
           <div class="section-header">
-            <h2>Choose Strip Template</h2>
-            <span class="hint-text">Reference &amp; Designer Themes (switch anytime)</span>
+            <h2>Choose Template Category &amp; Style</h2>
+            <span id="dbStatusBadge" class="db-status-badge">Connecting to Supabase...</span>
+          </div>
+          <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
+            <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
           </div>
           <div class="template-grid" id="templateGrid"></div>
         </div>

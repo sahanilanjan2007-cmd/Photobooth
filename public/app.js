@@ -176,7 +176,9 @@
     window.renderPhotoStrip(el.stripCanvas, {
       templateId: state.templateId,
       photos: state.photos,
-      caption: el.stripCaption.value
+      caption: el.stripCaption.value,
+      overlayImageUrl: state.activeTemplateOverlayUrl || null,
+      onOverlayLoaded: () => renderStrip()
     });
   }
 
@@ -314,16 +316,159 @@
     showToast('Started a fresh 4-shot trip!');
   }
 
+  // Supabase Template & Category Workflow
+  const SUPABASE_URL = 'https://uimvrskcqpectjumsoio.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_-lLxqJqdFeCV-Publc0-CQ_wnyLptvV';
+  const categoryPillsEl = document.getElementById('categoryPills');
+  const dbStatusBadge = document.getElementById('dbStatusBadge');
+
+  let activeCategory = 'all';
+  let loadedTemplates = [...window.STRIP_TEMPLATES];
+
+  function isLocalExpressServer() {
+    return (
+      location.protocol.startsWith('http') &&
+      !location.hostname.endsWith('github.io') &&
+      location.hostname !== ''
+    );
+  }
+
+  async function fetchCategoriesFromDb() {
+    if (isLocalExpressServer()) {
+      const res = await fetch('/api/categories');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.categories) && data.categories.length) {
+          return data.categories;
+        }
+      }
+    }
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/template_categories?select=*&order=sort_order.asc`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+    );
+    if (!res.ok) throw new Error('Category fetch failed');
+    return res.json();
+  }
+
+  async function fetchTemplatesFromDb(categorySlug) {
+    if (isLocalExpressServer()) {
+      const qs = categorySlug && categorySlug !== 'all'
+        ? `?category=${encodeURIComponent(categorySlug)}`
+        : '';
+      const res = await fetch(`/api/templates${qs}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.templates)) {
+          return data.templates;
+        }
+      }
+    }
+    const filter =
+      categorySlug && categorySlug !== 'all'
+        ? `category_slug=eq.${encodeURIComponent(categorySlug)}&`
+        : '';
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/templates?${filter}is_active=eq.true&order=sort_order.asc`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+    );
+    if (!res.ok) throw new Error('Template fetch failed');
+    return res.json();
+  }
+
+  function normalizeDbTemplate(row) {
+    return {
+      id: row.slug || row.id,
+      name: row.name,
+      tag: row.tag || 'Supabase Template',
+      swatch: row.swatch || 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+      defaultCaption: row.default_caption || 'FLASHIFY',
+      overlayImageUrl: row.overlay_image_url || null,
+      categorySlug: row.category_slug || 'all'
+    };
+  }
+
+  function renderCategoryPills(categories) {
+    if (!categoryPillsEl) return;
+    categoryPillsEl.innerHTML = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = `category-pill ${activeCategory === 'all' ? 'active' : ''}`;
+    allBtn.dataset.category = 'all';
+    allBtn.textContent = '✨ All Templates';
+    categoryPillsEl.appendChild(allBtn);
+
+    categories.forEach((cat) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `category-pill ${activeCategory === cat.slug ? 'active' : ''}`;
+      btn.dataset.category = cat.slug;
+      btn.textContent = `${cat.icon || '✨'} ${cat.name}`;
+      categoryPillsEl.appendChild(btn);
+    });
+
+    categoryPillsEl.querySelectorAll('.category-pill').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        activeCategory = btn.dataset.category;
+        categoryPillsEl.querySelectorAll('.category-pill').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        await loadTemplatesForCategory(activeCategory);
+      });
+    });
+  }
+
+  async function loadTemplatesForCategory(categorySlug) {
+    try {
+      const rows = await fetchTemplatesFromDb(categorySlug);
+      loadedTemplates = rows.map(normalizeDbTemplate);
+      if (dbStatusBadge) {
+        dbStatusBadge.textContent = `🟢 Live Supabase (${loadedTemplates.length} templates)`;
+        dbStatusBadge.classList.remove('offline');
+      }
+      buildTemplateCards(loadedTemplates);
+    } catch {
+      loadedTemplates = [...window.STRIP_TEMPLATES];
+      if (dbStatusBadge) {
+        dbStatusBadge.textContent = '🟡 Offline fallback templates';
+        dbStatusBadge.classList.add('offline');
+      }
+      buildTemplateCards(loadedTemplates);
+    }
+  }
+
+  async function initSupabaseWorkflow() {
+    try {
+      const categories = await fetchCategoriesFromDb();
+      renderCategoryPills(categories);
+      await loadTemplatesForCategory('all');
+    } catch {
+      if (dbStatusBadge) {
+        dbStatusBadge.textContent = '🟡 Offline fallback templates';
+        dbStatusBadge.classList.add('offline');
+      }
+      buildTemplateCards(window.STRIP_TEMPLATES);
+    }
+  }
+
   // Templates UI
-  function buildTemplateCards() {
+  function buildTemplateCards(list = loadedTemplates) {
     el.templateGrid.innerHTML = '';
-    window.STRIP_TEMPLATES.forEach((tpl) => {
+    if (!list.length) {
+      el.templateGrid.innerHTML = '<p class="empty-gallery">No templates in this category yet.</p>';
+      return;
+    }
+    list.forEach((tpl) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `template-card ${tpl.id === state.templateId ? 'active' : ''}`;
       btn.dataset.id = tpl.id;
+      const swatchStyle = tpl.overlayImageUrl
+        ? `background-image: url('${tpl.overlayImageUrl}'); background-size: cover; background-position: center;`
+        : `background: ${tpl.swatch};`;
       btn.innerHTML = `
-        <div class="template-swatch" style="background: ${tpl.swatch};"></div>
+        <div class="template-swatch" style="${swatchStyle}"></div>
         <div>
           <div class="template-name">${tpl.name}</div>
           <div class="template-tag">${tpl.tag}</div>
@@ -331,6 +476,7 @@
       `;
       btn.addEventListener('click', () => {
         state.templateId = tpl.id;
+        state.activeTemplateOverlayUrl = tpl.overlayImageUrl || null;
         el.activeTemplateLabel.textContent = tpl.name;
         if (!state.captionEdited) {
           el.stripCaption.value = tpl.defaultCaption;
@@ -339,6 +485,12 @@
           c.classList.toggle('active', c.dataset.id === tpl.id);
         });
         renderStrip();
+        // Smoothly bring camera viewport into view after picking a template
+        const vp = document.getElementById('viewportFrame');
+        if (vp && window.scrollY > 360) {
+          vp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        showToast(`Template selected: ${tpl.name}`);
       });
       el.templateGrid.appendChild(btn);
     });
@@ -583,4 +735,5 @@
   initCamera();
   loadGallery();
   refreshHandsfreePill();
+  initSupabaseWorkflow();
 })();
