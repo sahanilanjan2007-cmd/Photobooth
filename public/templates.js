@@ -488,8 +488,64 @@ function drawEmojiScatter(ctx, emojis, positions, size = 34) {
   ctx.restore();
 }
 
+const CUTOUT_CACHE = new Map();
+
+function getKeyedTemplateCanvas(img, overlayImageUrl, slotBoxes, W, H) {
+  const mode = slotBoxes.cutoutMode === 'dark' ? 'dark' : 'light';
+  const cacheKey = `${overlayImageUrl}|${mode}|${W}x${H}`;
+  if (CUTOUT_CACHE.has(cacheKey)) {
+    return CUTOUT_CACHE.get(cacheKey);
+  }
+  const off = document.createElement('canvas');
+  off.width = W;
+  off.height = H;
+  const octx = off.getContext('2d');
+  octx.drawImage(img, 0, 0, W, H);
+
+  try {
+    // Only key out white (or black) pixels strictly INSIDE each slot rectangle
+    // so white clouds/bunnies/borders and ALL corner artwork remain 100% intact on top!
+    slotBoxes.slots.forEach((box) => {
+      const rx = Math.max(0, Math.floor(box.x * W));
+      const ry = Math.max(0, Math.floor(box.y * H));
+      const rw = Math.min(W - rx, Math.ceil(box.w * W));
+      const rh = Math.min(H - ry, Math.ceil(box.h * H));
+      if (rw <= 0 || rh <= 0) return;
+
+      const imgData = octx.getImageData(rx, ry, rw, rh);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (mode === 'dark') {
+          const maxC = Math.max(r, g, b);
+          if (maxC <= 26) {
+            d[i + 3] = 0;
+          } else if (maxC <= 46) {
+            d[i + 3] = Math.round(((maxC - 26) / 20) * 255);
+          }
+        } else {
+          const minC = Math.min(r, g, b);
+          if (minC >= 242) {
+            d[i + 3] = 0;
+          } else if (minC >= 224) {
+            d[i + 3] = Math.round(((242 - minC) / 18) * 255);
+          }
+        }
+      }
+      octx.putImageData(imgData, rx, ry);
+    });
+  } catch {
+    // Fallback if canvas tainted by CORS (returns unmodified image)
+  }
+
+  CUTOUT_CACHE.set(cacheKey, off);
+  return off;
+}
+
 function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4', overlayImageUrl, slotBoxes, onOverlayLoaded }) {
-  // Exact-artwork image template mode (draws exact uploaded image + clips photos into exact cutout windows)
+  // Exact-artwork image template mode:
+  // Draws captured photos inside each exact window, then composites keyed artwork ON TOP
+  // so every corner bow, bear ear, ribbon, heart & border remains 100% crisp and uncovered!
   if (overlayImageUrl && slotBoxes && Array.isArray(slotBoxes.slots) && slotBoxes.slots.length) {
     const W = slotBoxes.w || 768;
     const H = slotBoxes.h || 1024;
@@ -499,13 +555,30 @@ function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4',
     }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = slotBoxes.cutoutMode === 'dark' ? '#0b0c12' : '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
-    // Draw exact uploaded artwork image
+    // 1. Draw captured photos underneath each slot rectangle
+    slotBoxes.slots.forEach((box, idx) => {
+      const photo = photos[idx];
+      if (!photo) return;
+      const sx = Math.max(0, Math.floor(box.x * W));
+      const sy = Math.max(0, Math.floor(box.y * H));
+      const sw = Math.min(W - sx, Math.ceil(box.w * W));
+      const sh = Math.min(H - sy, Math.ceil(box.h * H));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, sy, sw, sh);
+      ctx.clip();
+      drawCoverImage(ctx, photo, sx, sy, sw, sh);
+      ctx.restore();
+    });
+
+    // 2. Composite exact keyed artwork RIGHT ON TOP (corners never covered!)
     const cached = OVERLAY_CACHE.get(overlayImageUrl);
     if (cached && cached.complete && cached.naturalWidth > 0) {
-      ctx.drawImage(cached, 0, 0, W, H);
+      const keyed = getKeyedTemplateCanvas(cached, overlayImageUrl, slotBoxes, W, H);
+      ctx.drawImage(keyed, 0, 0, W, H);
     } else if (!cached) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -515,22 +588,6 @@ function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4',
       img.src = overlayImageUrl;
       OVERLAY_CACHE.set(overlayImageUrl, img);
     }
-
-    // Draw captured photos directly into exact cutout windows (2px edge bleed so ZERO gaps show)
-    slotBoxes.slots.forEach((box, idx) => {
-      const photo = photos[idx];
-      if (!photo) return;
-      const sx = Math.max(0, box.x * W - 2);
-      const sy = Math.max(0, box.y * H - 2);
-      const sw = Math.min(W - sx, box.w * W + 4);
-      const sh = Math.min(H - sy, box.h * H + 4);
-      const sr = box.r || 0;
-      ctx.save();
-      drawRoundedRect(ctx, sx, sy, sw, sh, sr);
-      ctx.clip();
-      drawCoverImage(ctx, photo, sx, sy, sw, sh);
-      ctx.restore();
-    });
     return;
   }
 

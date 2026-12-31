@@ -120,7 +120,11 @@
         state.stream.getTracks().forEach((t) => t.stop());
       }
       state.stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+          facingMode: { ideal: state.facingMode || 'user' }
+        },
         audio: false
       });
       el.video.srcObject = state.stream;
@@ -725,14 +729,43 @@
   }
 
   const timerDurationSelect = document.getElementById('timerDuration');
+  const studioTimerSelect = document.getElementById('studioTimerDuration');
+
+  function setShotTimer(secs) {
+    if (Number.isNaN(secs) || secs <= 0) return;
+    state.countdownDuration = secs;
+    if (timerDurationSelect) timerDurationSelect.value = String(secs);
+    if (studioTimerSelect) studioTimerSelect.value = String(secs);
+    updateSlotUI();
+    showToast(`Shot timer set to ${secs} seconds`);
+  }
+
   if (timerDurationSelect) {
     timerDurationSelect.addEventListener('change', (e) => {
-      const secs = parseInt(e.target.value, 10);
-      if (!Number.isNaN(secs) && secs > 0) {
-        state.countdownDuration = secs;
-        updateSlotUI();
-        showToast(`Shot timer set to ${secs} seconds`);
-      }
+      setShotTimer(parseInt(e.target.value, 10));
+    });
+  }
+  if (studioTimerSelect) {
+    studioTimerSelect.addEventListener('change', (e) => {
+      setShotTimer(parseInt(e.target.value, 10));
+    });
+  }
+
+  const switchCameraBtn = document.getElementById('switchCameraBtn');
+  if (switchCameraBtn) {
+    switchCameraBtn.addEventListener('click', async () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      // Auto-unmirror back camera so scenes & text aren't flipped backwards
+      state.mirrored = state.facingMode !== 'environment';
+      switchCameraBtn.textContent =
+        state.facingMode === 'environment' ? '🔄 Cam: Back' : '🔄 Cam: Front';
+      updateMirrorUI();
+      await initCamera();
+      showToast(
+        state.facingMode === 'environment'
+          ? 'Switched to Back Camera'
+          : 'Switched to Front Camera'
+      );
     });
   }
 
