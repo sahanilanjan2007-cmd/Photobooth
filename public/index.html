@@ -91,22 +91,19 @@
         </div>
       </div>
 
-      <!-- Template Category & Picker -->
+      <!-- Template Sections (Only Two Clean Sections: Fixed vs Flexible) -->
       <div class="templates-section welcome-templates">
         <div class="section-header">
-          <h2>Choose Template Category &amp; Style</h2>
+          <h2>Choose Your Template</h2>
           <span id="dbStatusBadge" class="db-status-badge">Connecting to Supabase...</span>
-        </div>
-        <div class="category-pills" id="categoryPills" role="tablist" aria-label="Template Categories">
-          <button class="category-pill active" data-category="all" type="button">✨ All Templates</button>
         </div>
         <div class="welcome-picker-layout">
           <div class="template-sections-stack">
             <!-- Section 1: Fixed Exact-Artwork Templates -->
             <div id="fixedTemplatesSection" class="template-subsection hidden">
               <div class="subsection-header">
-                <h3>🔒 Fixed Artwork Templates</h3>
-                <span class="subsection-badge fixed">Exact design — grid won't change</span>
+                <h3>Fixed Artwork Templates</h3>
+                <span class="subsection-badge fixed">Exact design — grid stays unchanged</span>
               </div>
               <div class="template-grid" id="fixedTemplateGrid"></div>
             </div>
@@ -114,7 +111,7 @@
             <!-- Section 2: Flexible Layout Templates -->
             <div id="flexibleTemplatesSection" class="template-subsection">
               <div class="subsection-header">
-                <h3>🔀 Flexible Layout Templates</h3>
+                <h3>Flexible Layout Templates</h3>
                 <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1</span>
               </div>
               <div class="template-grid" id="templateGrid"></div>
@@ -264,11 +261,12 @@
             </button>
           </div>
 
-          <!-- Mode D: All 4 Photos Done -->
+          <!-- Mode D: All Photos Done -->
           <div id="completeControls" class="action-group hidden">
             <button id="newTripBtn" class="btn btn-primary btn-lg" type="button">
-              🎞️ Start New 4-Shot Trip
+              🎞️ Start New Trip
             </button>
+            <span class="retake-any-hint">Tip: Click any slot number above (1, 2, 3, 4) to retake just that photo!</span>
           </div>
         </div>
       </section>

@@ -173,17 +173,35 @@
     }
     el.startTimerBtn.textContent = `⏱️ Start ${state.countdownDuration}s Shot`;
 
-    // Dynamically rebuild slot dots for 1, 2, or 4 slots
+    // Dynamically rebuild clickable slot buttons for 1, 2, 3, or 4 slots
+    // Clicking any slot lets the user jump to & retake that specific photo anytime!
     const dotsWrap = document.getElementById('slotDots');
     if (dotsWrap) {
       dotsWrap.innerHTML = '';
       for (let idx = 0; idx < totalSlots; idx++) {
-        const dot = document.createElement('span');
+        const dot = document.createElement('button');
+        dot.type = 'button';
         dot.className = 'slot-dot';
         dot.dataset.slot = String(idx);
         dot.textContent = String(idx + 1);
+        dot.title = state.photos[idx]
+          ? `Click to retake Slot ${idx + 1}`
+          : `Go to Slot ${idx + 1}`;
         dot.classList.toggle('done', Boolean(state.photos[idx]));
-        dot.classList.toggle('active', !allDone && idx === state.currentSlot);
+        dot.classList.toggle('active', idx === state.currentSlot && state.uiMode !== 'complete');
+        dot.addEventListener('click', () => {
+          stopCountdown();
+          state.pendingCaptureDataUrl = null;
+          state.pendingCaptureImg = null;
+          state.currentSlot = idx;
+          setModeUI('shoot');
+          updateSlotUI();
+          showToast(
+            state.photos[idx]
+              ? `Ready to retake Slot ${idx + 1}!`
+              : `Switched to Slot ${idx + 1}`
+          );
+        });
         dotsWrap.appendChild(dot);
       }
     }
@@ -221,7 +239,7 @@
     const previewMeta = document.getElementById('welcomePreviewMeta');
     if (previewMeta) {
       previewMeta.textContent = state.activeTemplateSlotBoxes
-        ? `🔒 Fixed Artwork • ${getTotalSlots()} Photos`
+        ? `Fixed Artwork • ${getTotalSlots()} Photos`
         : LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
     }
     const previewTitle = document.getElementById('welcomePreviewTitle');
@@ -341,15 +359,24 @@
     renderStrip();
 
     const totalSlots = getTotalSlots();
-    if (state.currentSlot < totalSlots - 1) {
-      state.currentSlot += 1;
-      setModeUI('shoot');
-      updateSlotUI();
-      showToast(`Slot ${state.currentSlot} saved! Ready for Slot ${state.currentSlot + 1}.`);
-    } else {
+    const allFilled = state.photos.slice(0, totalSlots).every(Boolean);
+    if (allFilled) {
       setModeUI('complete');
       updateSlotUI();
-      showToast(`All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} captured! Your strip is ready.`);
+      showToast(`All ${totalSlots} photo${totalSlots > 1 ? 's' : ''} ready! Click any slot (1–${totalSlots}) to retake.`);
+    } else {
+      // Advance to the next empty slot
+      let nextIdx = state.currentSlot + 1;
+      while (nextIdx < totalSlots && state.photos[nextIdx]) {
+        nextIdx += 1;
+      }
+      if (nextIdx >= totalSlots) {
+        nextIdx = state.photos.slice(0, totalSlots).findIndex((p) => !p);
+      }
+      state.currentSlot = nextIdx;
+      setModeUI('shoot');
+      updateSlotUI();
+      showToast(`Photo saved! Ready for Slot ${state.currentSlot + 1}.`);
     }
   }
 
@@ -553,7 +580,7 @@
       renderStrip();
       showToast(
         state.activeTemplateSlotBoxes
-          ? `🔒 Fixed template: ${tpl.name}`
+          ? `Fixed template selected: ${tpl.name}`
           : `Template selected: ${tpl.name}`
       );
     });

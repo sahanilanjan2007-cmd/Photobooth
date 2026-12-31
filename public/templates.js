@@ -516,14 +516,14 @@ function renderPhotoStrip(canvas, { templateId, photos, caption, layout = '1x4',
       OVERLAY_CACHE.set(overlayImageUrl, img);
     }
 
-    // Draw captured photos directly into exact cutout windows
+    // Draw captured photos directly into exact cutout windows (2px edge bleed so ZERO gaps show)
     slotBoxes.slots.forEach((box, idx) => {
       const photo = photos[idx];
       if (!photo) return;
-      const sx = box.x * W;
-      const sy = box.y * H;
-      const sw = box.w * W;
-      const sh = box.h * H;
+      const sx = Math.max(0, box.x * W - 2);
+      const sy = Math.max(0, box.y * H - 2);
+      const sw = Math.min(W - sx, box.w * W + 4);
+      const sh = Math.min(H - sy, box.h * H + 4);
       const sr = box.r || 0;
       ctx.save();
       drawRoundedRect(ctx, sx, sy, sw, sh, sr);
