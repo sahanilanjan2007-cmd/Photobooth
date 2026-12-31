@@ -250,6 +250,10 @@
         ? `Fixed Artwork • ${getTotalSlots()} Photos`
         : LAYOUT_LABELS[state.layout] || LAYOUT_LABELS['1x4'];
     }
+    const captionFieldWrap = document.getElementById('captionFieldWrap');
+    if (captionFieldWrap) {
+      captionFieldWrap.classList.toggle('hidden', Boolean(state.activeTemplateSlotBoxes));
+    }
     const previewTitle = document.getElementById('welcomePreviewTitle');
     if (previewTitle) {
       previewTitle.textContent = el.activeTemplateLabel.textContent;

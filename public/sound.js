@@ -97,32 +97,90 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    const playNote = () => {
-      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      const freq = this.melodyNotes[this.musicStep % this.melodyNotes.length];
-      this.musicStep += 1;
+    // Warm low-pass filter for a velvety lo-fi Rhodes / music-box lounge vibe
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = 'lowpass';
+    warmth.frequency.value = 1150;
+    warmth.Q.value = 0.7;
+    warmth.connect(this.musicGain);
 
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const noteGain = this.ctx.createGain();
+    // Dreamy Pinterest aesthetic lo-fi chord progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj7
+    const chords = [
+      [174.61, 220.00, 261.63, 329.63], // Fmaj7
+      [164.81, 196.00, 246.94, 293.66], // Em7
+      [146.83, 174.61, 220.00, 261.63], // Dm7
+      [130.81, 164.81, 196.00, 246.94]  // Cmaj7
+    ];
+    // Delicate sparkling bell melody notes over each chord
+    const lead = [
+      523.25, 659.25, 587.33, 440.00,
+      493.88, 587.33, 523.25, 392.00,
+      440.00, 523.25, 493.88, 349.23,
+      392.00, 493.88, 523.25, 659.25
+    ];
 
-      // Soft warm sine bell tone (music-box aesthetic)
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
+    const playPadChord = (notes, now) => {
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        // Blend soft triangle & sine for warm Rhodes feel
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.detune.setValueAtTime((idx - 1.5) * 4, now);
 
-      noteGain.gain.setValueAtTime(0.0001, now);
-      noteGain.gain.exponentialRampToValueAtTime(0.9, now + 0.04);
-      noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.08, now + 2.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
 
-      osc.connect(noteGain);
-      noteGain.connect(this.musicGain);
-
-      osc.start(now);
-      osc.stop(now + 1.4);
+        osc.connect(g);
+        g.connect(warmth);
+        osc.start(now);
+        osc.stop(now + 3.5);
+      });
     };
 
-    playNote();
-    this.musicTimer = setInterval(playNote, 620);
+    const playSparkleNote = (freq, now) => {
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      overtone.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.frequency.setValueAtTime(freq * 2, now);
+
+      const og = ctx.createGain();
+      og.gain.value = 0.14;
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.32, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+
+      osc.connect(g);
+      overtone.connect(og);
+      og.connect(g);
+      g.connect(warmth);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + 1.65);
+      overtone.stop(now + 1.65);
+    };
+
+    const tick = () => {
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      if (this.musicStep % 4 === 0) {
+        const chordIdx = Math.floor(this.musicStep / 4) % chords.length;
+        playPadChord(chords[chordIdx], now);
+      }
+      const noteFreq = lead[this.musicStep % lead.length];
+      playSparkleNote(noteFreq, now);
+      this.musicStep += 1;
+    };
+
+    tick();
+    this.musicTimer = setInterval(tick, 780);
   }
 
   stopMelody() {
