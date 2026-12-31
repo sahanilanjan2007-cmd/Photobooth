@@ -1,6 +1,6 @@
 /**
  * HandsFreeController — Open-Palm Gesture Detection (MediaPipe Hands)
- * + Voice Command Assistant (Web Speech API: start, stop, cancel, retake, next).
+ * + Mobile-hardened Voice Command Assistant (Web Speech API).
  */
 class HandsFreeController {
   constructor({ videoEl, canStartFn, onPalmStart, onVoiceCommand, onStatus }) {
@@ -22,6 +22,8 @@ class HandsFreeController {
 
     this.recognition = null;
     this.voiceSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    this.isRecognizing = false;
+    this.restartTimer = null;
     this.lastVoiceActionAt = 0;
     this.micDenied = false;
 
@@ -60,11 +62,9 @@ class HandsFreeController {
     const wrist = landmarks[0];
     const middleMcp = landmarks[9];
 
-    // Hand must be upright (wrist lower on screen than knuckles)
     if (wrist.y <= middleMcp.y + 0.03) return false;
 
     let extendedCount = 0;
-    // Index (8 vs 6), Middle (12 vs 10), Ring (16 vs 14), Pinky (20 vs 18)
     const pairs = [
       [8, 6],
       [12, 10],
@@ -143,25 +143,37 @@ class HandsFreeController {
     this.recognition = new SpeechRec();
     this.recognition.continuous = true;
     this.recognition.interimResults = true;
+    this.recognition.maxAlternatives = 2;
     this.recognition.lang = 'en-US';
+
+    this.recognition.onstart = () => {
+      this.isRecognizing = true;
+      this.onStatus('voice', 'listening');
+    };
 
     this.recognition.onresult = (event) => {
       if (!this.voiceEnabled) return;
       const now = performance.now();
-      if (now - this.lastVoiceActionAt < 1200) return;
+      if (now - this.lastVoiceActionAt < 1100) return;
 
+      // Scan latest result alternatives for crisp mobile matching
       const latest = event.results[event.results.length - 1];
-      if (!latest || !latest[0]) return;
-      const transcript = latest[0].transcript.toLowerCase().trim();
+      if (!latest) return;
+
+      let transcript = '';
+      for (let i = 0; i < latest.length; i++) {
+        transcript += ` ${latest[i].transcript || ''}`;
+      }
+      transcript = transcript.toLowerCase().trim();
       if (!transcript) return;
 
       let cmd = null;
-      if (/\b(stop|pause)\b/.test(transcript)) cmd = 'stop';
+      if (/\b(stop|pause|hold)\b/.test(transcript)) cmd = 'stop';
       else if (/\b(cancel|abort)\b/.test(transcript)) cmd = 'cancel';
-      else if (/\b(retake|again|redo)\b/.test(transcript)) cmd = 'retake';
-      else if (/\b(next|continue|accept)\b/.test(transcript)) cmd = 'next';
-      else if (/\b(snap|capture)\b/.test(transcript)) cmd = 'snap';
-      else if (/\b(start|cheese|shoot|ready)\b/.test(transcript)) cmd = 'start';
+      else if (/\b(retake|again|redo|repeat)\b/.test(transcript)) cmd = 'retake';
+      else if (/\b(next|continue|accept|okay|ok|done)\b/.test(transcript)) cmd = 'next';
+      else if (/\b(snap|capture|click)\b/.test(transcript)) cmd = 'snap';
+      else if (/\b(start|cheese|shoot|ready|go)\b/.test(transcript)) cmd = 'start';
 
       if (cmd) {
         this.lastVoiceActionAt = now;
@@ -171,44 +183,52 @@ class HandsFreeController {
     };
 
     this.recognition.onerror = (event) => {
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      const err = event && event.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
         this.micDenied = true;
         this.voiceEnabled = false;
+        this.isRecognizing = false;
         this.onStatus('voice', 'denied');
+      } else if (err === 'no-speech' || err === 'aborted' || err === 'network' || err === 'audio-capture') {
+        // Transient mobile errors — allow clean auto-restart in onend
+        this.isRecognizing = false;
       }
     };
 
     this.recognition.onend = () => {
+      this.isRecognizing = false;
       if (this.voiceEnabled && !this.micDenied) {
-        setTimeout(() => {
-          if (this.voiceEnabled && !this.micDenied) {
-            try {
-              this.recognition.start();
-            } catch {
-              // Ignore if already started
-            }
-          }
-        }, 350);
+        this.scheduleRestart(280);
       }
     };
+  }
 
-    if (this.voiceEnabled) {
+  scheduleRestart(delayMs = 280) {
+    clearTimeout(this.restartTimer);
+    this.restartTimer = setTimeout(() => {
+      this.startVoice();
+    }, delayMs);
+  }
+
+  ensureListening() {
+    if (this.voiceEnabled && !this.micDenied && !this.isRecognizing) {
       this.startVoice();
     }
   }
 
   startVoice() {
-    if (!this.recognition || this.micDenied) return;
+    if (!this.recognition || this.micDenied || this.isRecognizing || !this.voiceEnabled) return;
     try {
       this.recognition.start();
-      this.onStatus('voice', 'listening');
     } catch {
-      // Already running or awaiting user gesture
+      // Mobile browsers sometimes throw InvalidStateError if still winding down — retry once shortly
+      this.scheduleRestart(500);
     }
   }
 
   setVoiceEnabled(enabled) {
     this.voiceEnabled = Boolean(enabled);
+    clearTimeout(this.restartTimer);
     if (!this.voiceSupported) {
       this.onStatus('voice', 'unsupported');
       return;
@@ -222,6 +242,7 @@ class HandsFreeController {
       } catch {
         // Ignore
       }
+      this.isRecognizing = false;
       this.onStatus('voice', 'off');
     }
   }

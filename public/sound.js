@@ -1,17 +1,76 @@
 /**
- * SoundEngine — Handles 20s countdown voice ("20, 19, 18..."),
- * Web Audio API tick/beep tones, and realistic shutter sound.
+ * SoundEngine — Mobile-safe Countdown Voice + Web Audio Beep + Shutter
+ * + Soft Ambient Dreamy Music-Box Melody (auto-ducks during countdown/voice).
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.mode = 'voice-beep'; // 'voice-beep' | 'beep' | 'mute'
+    this.musicEnabled = true;
+    this.musicGain = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.isDucked = false;
+    this.audioUnlocked = false;
+
+    // Gentle dreamy music-box chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+    this.melodyNotes = [
+      261.63, 329.63, 392.00, 493.88, 523.25, 493.88, 392.00, 329.63,
+      220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63,
+      174.61, 220.00, 261.63, 329.63, 349.23, 329.63, 261.63, 220.00,
+      196.00, 246.94, 293.66, 329.63, 392.00, 329.63, 293.66, 246.94
+    ];
+
+    // Unlock audio & TTS on first user interaction (critical for mobile Safari/Chrome)
+    const unlock = () => {
+      this.unlockAll();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('touchstart', unlock, { once: true, passive: true });
+    window.addEventListener('click', unlock, { once: true, passive: true });
+  }
+
+  unlockAll() {
+    if (this.audioUnlocked) return;
+    this.audioUnlocked = true;
+    this.ensureContext();
+    if ('speechSynthesis' in window) {
+      try {
+        // Silent prime utterance unlocks mobile TTS engine so countdown starts from the very first number
+        const prime = new SpeechSynthesisUtterance('');
+        prime.volume = 0;
+        window.speechSynthesis.speak(prime);
+      } catch {
+        // Ignore
+      }
+    }
+    if (this.musicEnabled) {
+      this.startMelody();
+    }
   }
 
   setMode(mode) {
     this.mode = mode;
     if (mode === 'mute' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = Boolean(enabled);
+    if (this.musicEnabled) {
+      this.ensureContext();
+      this.startMelody();
+    } else {
+      this.stopMelody();
+    }
+  }
+
+  setDucked(ducked) {
+    this.isDucked = Boolean(ducked);
+    if (this.musicGain && this.ctx) {
+      const target = this.isDucked ? 0.012 : 0.042;
+      this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
   }
 
@@ -25,10 +84,55 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx && !this.musicGain) {
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.isDucked ? 0.012 : 0.042;
+      this.musicGain.connect(this.ctx.destination);
+    }
     return this.ctx;
   }
 
-  playTone(freq = 660, duration = 0.09, type = 'sine', volume = 0.18) {
+  startMelody() {
+    if (!this.musicEnabled || this.musicTimer) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const playNote = () => {
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      const freq = this.melodyNotes[this.musicStep % this.melodyNotes.length];
+      this.musicStep += 1;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const noteGain = this.ctx.createGain();
+
+      // Soft warm sine bell tone (music-box aesthetic)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      noteGain.gain.setValueAtTime(0.0001, now);
+      noteGain.gain.exponentialRampToValueAtTime(0.9, now + 0.04);
+      noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+      osc.connect(noteGain);
+      noteGain.connect(this.musicGain);
+
+      osc.start(now);
+      osc.stop(now + 1.4);
+    };
+
+    playNote();
+    this.musicTimer = setInterval(playNote, 620);
+  }
+
+  stopMelody() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  playTone(freq = 660, duration = 0.08, type = 'sine', volume = 0.16) {
     if (this.mode === 'mute') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -51,45 +155,65 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  speakNumber(num) {
+  speakNumber(num, isFirstNumber = false) {
     if (this.mode !== 'voice-beep') return;
     if (!('speechSynthesis' in window)) return;
 
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      // Mobile fix: only cancel on the VERY first number or if TTS queue fell behind.
+      // Calling cancel() every single second on Android Chrome/iOS Safari drops numbers mid-countdown!
+      if (isFirstNumber || synth.pending) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
+      }
+
       const utter = new SpeechSynthesisUtterance(String(num));
-      utter.rate = 1.15;
-      utter.pitch = num <= 3 ? 1.15 : 1.0;
-      utter.volume = 0.9;
-      window.speechSynthesis.speak(utter);
+      utter.lang = 'en-US';
+      // Slightly faster rate so multi-syllable numbers ("seventeen", "eighteen") finish cleanly in <1s
+      utter.rate = num >= 10 ? 1.32 : 1.18;
+      utter.pitch = num <= 3 ? 1.14 : 1.0;
+      utter.volume = 1.0;
+      synth.speak(utter);
     } catch {
-      // Ignore speech synthesis errors on restricted browsers
+      // Beep still keeps exact rhythm if TTS fails
     }
   }
 
-  announceSecond(secondsLeft) {
+  announceSecond(secondsLeft, totalDuration = 20) {
     if (this.mode === 'mute') return;
 
-    // Higher pitch urgency for final 3 seconds
+    // Guaranteed crisp heartbeat beep every single second
     if (secondsLeft <= 3) {
-      this.playTone(980, 0.12, 'triangle', 0.24);
+      this.playTone(980, 0.11, 'triangle', 0.24);
     } else {
-      this.playTone(620, 0.07, 'sine', 0.14);
+      this.playTone(620, 0.06, 'sine', 0.12);
     }
 
-    this.speakNumber(secondsLeft);
+    const isFirst = secondsLeft === totalDuration;
+    this.speakNumber(secondsLeft, isFirst);
+  }
+
+  stopCountdownSpeech() {
+    this.setDucked(false);
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
   }
 
   playShutter() {
+    this.setDucked(false);
     if (this.mode === 'mute') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try { window.speechSynthesis.cancel(); } catch {}
     }
 
-    // Crisp mechanical shutter click (short filtered noise burst + click)
+    // Crisp mechanical shutter click
     const now = ctx.currentTime;
     const bufferSize = ctx.sampleRate * 0.12;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -114,7 +238,6 @@ class SoundEngine {
     gain.connect(ctx.destination);
     noise.start(now);
 
-    // Secondary chime
     this.playTone(1320, 0.08, 'sine', 0.14);
   }
 }

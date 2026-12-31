@@ -810,9 +810,20 @@ h2 {
 .filter-vintage { filter: sepia(0.45) contrast(1.05) brightness(0.96) saturate(1.15); }
 .filter-warm { filter: sepia(0.22) saturate(1.3) brightness(1.05); }
 .filter-cool { filter: hue-rotate(15deg) saturate(1.1) brightness(1.02) contrast(1.04); }
+.ui-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 .filter-dreamy { filter: brightness(1.08) contrast(0.92) saturate(1.2) blur(0.4px); }
 .filter-cyber { filter: contrast(1.22) saturate(1.55) hue-rotate(-14deg); }
 .filter-golden { filter: sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06); }
+.filter-matte { filter: contrast(0.86) brightness(1.08) saturate(0.88) sepia(0.14); }
+.filter-rose { filter: sepia(0.24) saturate(1.32) hue-rotate(-18deg) brightness(1.06); }
+.filter-polaroid { filter: contrast(0.92) sepia(0.28) brightness(1.06) saturate(1.12); }
+.filter-emerald { filter: contrast(1.1) saturate(1.18) hue-rotate(38deg) brightness(0.98); }
 
 .camera-overlay-msg {
   position: absolute;
@@ -1404,12 +1415,19 @@ h2 {
       </div>
 
       <div class="topbar-actions">
+        <button id="musicToggleBtn" class="btn btn-ghost toggle-active" type="button" title="Toggle Soft Background Melody">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>Music: ON</span>
+        </button>
+
         <button id="backToSetupBtn" class="btn btn-ghost hidden" type="button">
-          ← Change Template
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          Change Template
         </button>
 
         <button id="openGalleryBtn" class="btn btn-ghost" type="button">
-          🖼️ Gallery <span id="galleryCount" class="pill-count">0</span>
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          Gallery <span id="galleryCount" class="pill-count">0</span>
         </button>
       </div>
     </header>
@@ -1592,6 +1610,10 @@ h2 {
             <button class="filter-pill" data-filter="dreamy" type="button">Dreamy Soft</button>
             <button class="filter-pill" data-filter="cyber" type="button">Cyber Pop</button>
             <button class="filter-pill" data-filter="golden" type="button">Golden Hour</button>
+            <button class="filter-pill" data-filter="matte" type="button">Film Matte</button>
+            <button class="filter-pill" data-filter="rose" type="button">Ros&eacute; Peach</button>
+            <button class="filter-pill" data-filter="polaroid" type="button">Polaroid 90s</button>
+            <button class="filter-pill" data-filter="emerald" type="button">Emerald Cool</button>
           </div>
 
           <div class="toolbar-toggles">
@@ -1729,19 +1751,78 @@ h2 {
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <script>
 /**
- * SoundEngine — Handles 20s countdown voice ("20, 19, 18..."),
- * Web Audio API tick/beep tones, and realistic shutter sound.
+ * SoundEngine — Mobile-safe Countdown Voice + Web Audio Beep + Shutter
+ * + Soft Ambient Dreamy Music-Box Melody (auto-ducks during countdown/voice).
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.mode = 'voice-beep'; // 'voice-beep' | 'beep' | 'mute'
+    this.musicEnabled = true;
+    this.musicGain = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.isDucked = false;
+    this.audioUnlocked = false;
+
+    // Gentle dreamy music-box chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+    this.melodyNotes = [
+      261.63, 329.63, 392.00, 493.88, 523.25, 493.88, 392.00, 329.63,
+      220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63,
+      174.61, 220.00, 261.63, 329.63, 349.23, 329.63, 261.63, 220.00,
+      196.00, 246.94, 293.66, 329.63, 392.00, 329.63, 293.66, 246.94
+    ];
+
+    // Unlock audio & TTS on first user interaction (critical for mobile Safari/Chrome)
+    const unlock = () => {
+      this.unlockAll();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('touchstart', unlock, { once: true, passive: true });
+    window.addEventListener('click', unlock, { once: true, passive: true });
+  }
+
+  unlockAll() {
+    if (this.audioUnlocked) return;
+    this.audioUnlocked = true;
+    this.ensureContext();
+    if ('speechSynthesis' in window) {
+      try {
+        // Silent prime utterance unlocks mobile TTS engine so countdown starts from the very first number
+        const prime = new SpeechSynthesisUtterance('');
+        prime.volume = 0;
+        window.speechSynthesis.speak(prime);
+      } catch {
+        // Ignore
+      }
+    }
+    if (this.musicEnabled) {
+      this.startMelody();
+    }
   }
 
   setMode(mode) {
     this.mode = mode;
     if (mode === 'mute' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = Boolean(enabled);
+    if (this.musicEnabled) {
+      this.ensureContext();
+      this.startMelody();
+    } else {
+      this.stopMelody();
+    }
+  }
+
+  setDucked(ducked) {
+    this.isDucked = Boolean(ducked);
+    if (this.musicGain && this.ctx) {
+      const target = this.isDucked ? 0.012 : 0.042;
+      this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
   }
 
@@ -1755,10 +1836,55 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx && !this.musicGain) {
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.isDucked ? 0.012 : 0.042;
+      this.musicGain.connect(this.ctx.destination);
+    }
     return this.ctx;
   }
 
-  playTone(freq = 660, duration = 0.09, type = 'sine', volume = 0.18) {
+  startMelody() {
+    if (!this.musicEnabled || this.musicTimer) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const playNote = () => {
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      const freq = this.melodyNotes[this.musicStep % this.melodyNotes.length];
+      this.musicStep += 1;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const noteGain = this.ctx.createGain();
+
+      // Soft warm sine bell tone (music-box aesthetic)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      noteGain.gain.setValueAtTime(0.0001, now);
+      noteGain.gain.exponentialRampToValueAtTime(0.9, now + 0.04);
+      noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+      osc.connect(noteGain);
+      noteGain.connect(this.musicGain);
+
+      osc.start(now);
+      osc.stop(now + 1.4);
+    };
+
+    playNote();
+    this.musicTimer = setInterval(playNote, 620);
+  }
+
+  stopMelody() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  playTone(freq = 660, duration = 0.08, type = 'sine', volume = 0.16) {
     if (this.mode === 'mute') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -1781,45 +1907,65 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  speakNumber(num) {
+  speakNumber(num, isFirstNumber = false) {
     if (this.mode !== 'voice-beep') return;
     if (!('speechSynthesis' in window)) return;
 
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      // Mobile fix: only cancel on the VERY first number or if TTS queue fell behind.
+      // Calling cancel() every single second on Android Chrome/iOS Safari drops numbers mid-countdown!
+      if (isFirstNumber || synth.pending) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
+      }
+
       const utter = new SpeechSynthesisUtterance(String(num));
-      utter.rate = 1.15;
-      utter.pitch = num <= 3 ? 1.15 : 1.0;
-      utter.volume = 0.9;
-      window.speechSynthesis.speak(utter);
+      utter.lang = 'en-US';
+      // Slightly faster rate so multi-syllable numbers ("seventeen", "eighteen") finish cleanly in <1s
+      utter.rate = num >= 10 ? 1.32 : 1.18;
+      utter.pitch = num <= 3 ? 1.14 : 1.0;
+      utter.volume = 1.0;
+      synth.speak(utter);
     } catch {
-      // Ignore speech synthesis errors on restricted browsers
+      // Beep still keeps exact rhythm if TTS fails
     }
   }
 
-  announceSecond(secondsLeft) {
+  announceSecond(secondsLeft, totalDuration = 20) {
     if (this.mode === 'mute') return;
 
-    // Higher pitch urgency for final 3 seconds
+    // Guaranteed crisp heartbeat beep every single second
     if (secondsLeft <= 3) {
-      this.playTone(980, 0.12, 'triangle', 0.24);
+      this.playTone(980, 0.11, 'triangle', 0.24);
     } else {
-      this.playTone(620, 0.07, 'sine', 0.14);
+      this.playTone(620, 0.06, 'sine', 0.12);
     }
 
-    this.speakNumber(secondsLeft);
+    const isFirst = secondsLeft === totalDuration;
+    this.speakNumber(secondsLeft, isFirst);
+  }
+
+  stopCountdownSpeech() {
+    this.setDucked(false);
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
   }
 
   playShutter() {
+    this.setDucked(false);
     if (this.mode === 'mute') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try { window.speechSynthesis.cancel(); } catch {}
     }
 
-    // Crisp mechanical shutter click (short filtered noise burst + click)
+    // Crisp mechanical shutter click
     const now = ctx.currentTime;
     const bufferSize = ctx.sampleRate * 0.12;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -1844,7 +1990,6 @@ class SoundEngine {
     gain.connect(ctx.destination);
     noise.start(now);
 
-    // Secondary chime
     this.playTone(1320, 0.08, 'sine', 0.14);
   }
 }
@@ -1855,7 +2000,7 @@ window.soundEngine = new SoundEngine();
   <script>
 /**
  * HandsFreeController — Open-Palm Gesture Detection (MediaPipe Hands)
- * + Voice Command Assistant (Web Speech API: start, stop, cancel, retake, next).
+ * + Mobile-hardened Voice Command Assistant (Web Speech API).
  */
 class HandsFreeController {
   constructor({ videoEl, canStartFn, onPalmStart, onVoiceCommand, onStatus }) {
@@ -1877,6 +2022,8 @@ class HandsFreeController {
 
     this.recognition = null;
     this.voiceSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    this.isRecognizing = false;
+    this.restartTimer = null;
     this.lastVoiceActionAt = 0;
     this.micDenied = false;
 
@@ -1915,11 +2062,9 @@ class HandsFreeController {
     const wrist = landmarks[0];
     const middleMcp = landmarks[9];
 
-    // Hand must be upright (wrist lower on screen than knuckles)
     if (wrist.y <= middleMcp.y + 0.03) return false;
 
     let extendedCount = 0;
-    // Index (8 vs 6), Middle (12 vs 10), Ring (16 vs 14), Pinky (20 vs 18)
     const pairs = [
       [8, 6],
       [12, 10],
@@ -1998,25 +2143,37 @@ class HandsFreeController {
     this.recognition = new SpeechRec();
     this.recognition.continuous = true;
     this.recognition.interimResults = true;
+    this.recognition.maxAlternatives = 2;
     this.recognition.lang = 'en-US';
+
+    this.recognition.onstart = () => {
+      this.isRecognizing = true;
+      this.onStatus('voice', 'listening');
+    };
 
     this.recognition.onresult = (event) => {
       if (!this.voiceEnabled) return;
       const now = performance.now();
-      if (now - this.lastVoiceActionAt < 1200) return;
+      if (now - this.lastVoiceActionAt < 1100) return;
 
+      // Scan latest result alternatives for crisp mobile matching
       const latest = event.results[event.results.length - 1];
-      if (!latest || !latest[0]) return;
-      const transcript = latest[0].transcript.toLowerCase().trim();
+      if (!latest) return;
+
+      let transcript = '';
+      for (let i = 0; i < latest.length; i++) {
+        transcript += ` ${latest[i].transcript || ''}`;
+      }
+      transcript = transcript.toLowerCase().trim();
       if (!transcript) return;
 
       let cmd = null;
-      if (/\b(stop|pause)\b/.test(transcript)) cmd = 'stop';
+      if (/\b(stop|pause|hold)\b/.test(transcript)) cmd = 'stop';
       else if (/\b(cancel|abort)\b/.test(transcript)) cmd = 'cancel';
-      else if (/\b(retake|again|redo)\b/.test(transcript)) cmd = 'retake';
-      else if (/\b(next|continue|accept)\b/.test(transcript)) cmd = 'next';
-      else if (/\b(snap|capture)\b/.test(transcript)) cmd = 'snap';
-      else if (/\b(start|cheese|shoot|ready)\b/.test(transcript)) cmd = 'start';
+      else if (/\b(retake|again|redo|repeat)\b/.test(transcript)) cmd = 'retake';
+      else if (/\b(next|continue|accept|okay|ok|done)\b/.test(transcript)) cmd = 'next';
+      else if (/\b(snap|capture|click)\b/.test(transcript)) cmd = 'snap';
+      else if (/\b(start|cheese|shoot|ready|go)\b/.test(transcript)) cmd = 'start';
 
       if (cmd) {
         this.lastVoiceActionAt = now;
@@ -2026,44 +2183,52 @@ class HandsFreeController {
     };
 
     this.recognition.onerror = (event) => {
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      const err = event && event.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
         this.micDenied = true;
         this.voiceEnabled = false;
+        this.isRecognizing = false;
         this.onStatus('voice', 'denied');
+      } else if (err === 'no-speech' || err === 'aborted' || err === 'network' || err === 'audio-capture') {
+        // Transient mobile errors — allow clean auto-restart in onend
+        this.isRecognizing = false;
       }
     };
 
     this.recognition.onend = () => {
+      this.isRecognizing = false;
       if (this.voiceEnabled && !this.micDenied) {
-        setTimeout(() => {
-          if (this.voiceEnabled && !this.micDenied) {
-            try {
-              this.recognition.start();
-            } catch {
-              // Ignore if already started
-            }
-          }
-        }, 350);
+        this.scheduleRestart(280);
       }
     };
+  }
 
-    if (this.voiceEnabled) {
+  scheduleRestart(delayMs = 280) {
+    clearTimeout(this.restartTimer);
+    this.restartTimer = setTimeout(() => {
+      this.startVoice();
+    }, delayMs);
+  }
+
+  ensureListening() {
+    if (this.voiceEnabled && !this.micDenied && !this.isRecognizing) {
       this.startVoice();
     }
   }
 
   startVoice() {
-    if (!this.recognition || this.micDenied) return;
+    if (!this.recognition || this.micDenied || this.isRecognizing || !this.voiceEnabled) return;
     try {
       this.recognition.start();
-      this.onStatus('voice', 'listening');
     } catch {
-      // Already running or awaiting user gesture
+      // Mobile browsers sometimes throw InvalidStateError if still winding down — retry once shortly
+      this.scheduleRestart(500);
     }
   }
 
   setVoiceEnabled(enabled) {
     this.voiceEnabled = Boolean(enabled);
+    clearTimeout(this.restartTimer);
     if (!this.voiceSupported) {
       this.onStatus('voice', 'unsupported');
       return;
@@ -2077,6 +2242,7 @@ class HandsFreeController {
       } catch {
         // Ignore
       }
+      this.isRecognizing = false;
       this.onStatus('voice', 'off');
     }
   }
@@ -3462,7 +3628,11 @@ window.renderPhotoStrip = renderPhotoStrip;
     cool: 'hue-rotate(15deg) saturate(1.1) brightness(1.02) contrast(1.04)',
     dreamy: 'brightness(1.08) contrast(0.92) saturate(1.2) blur(0.4px)',
     cyber: 'contrast(1.22) saturate(1.55) hue-rotate(-14deg)',
-    golden: 'sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06)'
+    golden: 'sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06)',
+    matte: 'contrast(0.86) brightness(1.08) saturate(0.88) sepia(0.14)',
+    rose: 'sepia(0.24) saturate(1.32) hue-rotate(-18deg) brightness(1.06)',
+    polaroid: 'contrast(0.92) sepia(0.28) brightness(1.06) saturate(1.12)',
+    emerald: 'contrast(1.1) saturate(1.18) hue-rotate(38deg) brightness(0.98)'
   };
 
   // State
@@ -3705,12 +3875,14 @@ window.renderPhotoStrip = renderPhotoStrip;
       return;
     }
 
-    window.soundEngine.ensureContext();
+    window.soundEngine.unlockAll();
+    window.soundEngine.setDucked(true);
     state.isCounting = true;
-    state.secondsLeft = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
+    const activeTotal = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
+    state.secondsLeft = activeTotal;
 
     setModeUI('counting');
-    window.soundEngine.announceSecond(state.secondsLeft);
+    window.soundEngine.announceSecond(state.secondsLeft, activeTotal);
     el.statusText.textContent = 'Strike a pose! Listening to countdown...';
 
     state.timerId = setInterval(() => {
@@ -3720,7 +3892,7 @@ window.renderPhotoStrip = renderPhotoStrip;
         capturePhoto();
         return;
       }
-      window.soundEngine.announceSecond(state.secondsLeft);
+      window.soundEngine.announceSecond(state.secondsLeft, activeTotal);
     }, 1000);
   }
 
@@ -3736,9 +3908,7 @@ window.renderPhotoStrip = renderPhotoStrip;
     state.timerId = null;
     state.isCounting = false;
     el.countdownOverlay.classList.add('hidden');
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    window.soundEngine.stopCountdownSpeech();
   }
 
   function cancelCountdown() {
@@ -4360,7 +4530,21 @@ window.renderPhotoStrip = renderPhotoStrip;
   const enterStudioBtn = document.getElementById('enterStudioBtn');
   const backToSetupBtn = document.getElementById('backToSetupBtn');
 
+  const musicToggleBtn = document.getElementById('musicToggleBtn');
+  if (musicToggleBtn) {
+    musicToggleBtn.addEventListener('click', () => {
+      const next = !window.soundEngine.musicEnabled;
+      window.soundEngine.setMusicEnabled(next);
+      const label = musicToggleBtn.querySelector('span');
+      if (label) label.textContent = `Music: ${next ? 'ON' : 'OFF'}`;
+      musicToggleBtn.classList.toggle('toggle-active', next);
+      showToast(next ? 'Soft background melody ON' : 'Background melody OFF');
+    });
+  }
+
   function openCameraStudio() {
+    // User gesture unlocks mobile TTS, soft melody, and voice recognition reliably!
+    window.soundEngine.unlockAll();
     if (welcomeScreen) welcomeScreen.classList.add('hidden');
     if (studioScreen) studioScreen.classList.remove('hidden');
     if (backToSetupBtn) backToSetupBtn.classList.remove('hidden');
@@ -4369,6 +4553,7 @@ window.renderPhotoStrip = renderPhotoStrip;
     if (!state.stream) {
       initCamera();
     }
+    handsFree.ensureListening();
     refreshHandsfreePill();
   }
 

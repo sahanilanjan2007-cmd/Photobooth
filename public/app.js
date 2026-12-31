@@ -18,7 +18,11 @@
     cool: 'hue-rotate(15deg) saturate(1.1) brightness(1.02) contrast(1.04)',
     dreamy: 'brightness(1.08) contrast(0.92) saturate(1.2) blur(0.4px)',
     cyber: 'contrast(1.22) saturate(1.55) hue-rotate(-14deg)',
-    golden: 'sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06)'
+    golden: 'sepia(0.32) saturate(1.45) brightness(1.08) contrast(1.06)',
+    matte: 'contrast(0.86) brightness(1.08) saturate(0.88) sepia(0.14)',
+    rose: 'sepia(0.24) saturate(1.32) hue-rotate(-18deg) brightness(1.06)',
+    polaroid: 'contrast(0.92) sepia(0.28) brightness(1.06) saturate(1.12)',
+    emerald: 'contrast(1.1) saturate(1.18) hue-rotate(38deg) brightness(0.98)'
   };
 
   // State
@@ -261,12 +265,14 @@
       return;
     }
 
-    window.soundEngine.ensureContext();
+    window.soundEngine.unlockAll();
+    window.soundEngine.setDucked(true);
     state.isCounting = true;
-    state.secondsLeft = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
+    const activeTotal = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
+    state.secondsLeft = activeTotal;
 
     setModeUI('counting');
-    window.soundEngine.announceSecond(state.secondsLeft);
+    window.soundEngine.announceSecond(state.secondsLeft, activeTotal);
     el.statusText.textContent = 'Strike a pose! Listening to countdown...';
 
     state.timerId = setInterval(() => {
@@ -276,7 +282,7 @@
         capturePhoto();
         return;
       }
-      window.soundEngine.announceSecond(state.secondsLeft);
+      window.soundEngine.announceSecond(state.secondsLeft, activeTotal);
     }, 1000);
   }
 
@@ -292,9 +298,7 @@
     state.timerId = null;
     state.isCounting = false;
     el.countdownOverlay.classList.add('hidden');
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    window.soundEngine.stopCountdownSpeech();
   }
 
   function cancelCountdown() {
@@ -902,7 +906,21 @@
   const enterStudioBtn = document.getElementById('enterStudioBtn');
   const backToSetupBtn = document.getElementById('backToSetupBtn');
 
+  const musicToggleBtn = document.getElementById('musicToggleBtn');
+  if (musicToggleBtn) {
+    musicToggleBtn.addEventListener('click', () => {
+      const next = !window.soundEngine.musicEnabled;
+      window.soundEngine.setMusicEnabled(next);
+      const label = musicToggleBtn.querySelector('span');
+      if (label) label.textContent = `Music: ${next ? 'ON' : 'OFF'}`;
+      musicToggleBtn.classList.toggle('toggle-active', next);
+      showToast(next ? 'Soft background melody ON' : 'Background melody OFF');
+    });
+  }
+
   function openCameraStudio() {
+    // User gesture unlocks mobile TTS, soft melody, and voice recognition reliably!
+    window.soundEngine.unlockAll();
     if (welcomeScreen) welcomeScreen.classList.add('hidden');
     if (studioScreen) studioScreen.classList.remove('hidden');
     if (backToSetupBtn) backToSetupBtn.classList.remove('hidden');
@@ -911,6 +929,7 @@
     if (!state.stream) {
       initCamera();
     }
+    handsFree.ensureListening();
     refreshHandsfreePill();
   }
 
