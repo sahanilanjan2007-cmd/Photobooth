@@ -101,25 +101,34 @@
         </div>
         <div class="welcome-picker-layout">
           <div class="template-sections-stack">
-            <!-- Section 1: Fixed Exact-Artwork Templates -->
+            <!-- Section 1: Fixed Artwork Templates (Horizontal Sliding Menu) -->
             <div id="fixedTemplatesSection" class="template-subsection hidden">
               <div class="subsection-header">
                 <h3>Fixed Artwork Templates</h3>
-                <span class="subsection-badge fixed">Exact design — grid stays unchanged</span>
+                <span class="subsection-badge fixed">Exact design — slide to browse</span>
               </div>
-              <div class="template-grid" id="fixedTemplateGrid"></div>
+              <div class="slider-shell">
+                <button class="slider-nav-btn prev" data-slider-target="fixedTemplateGrid" data-dir="-1" type="button" aria-label="Slide Fixed Templates Left">‹</button>
+                <div class="template-slider" id="fixedTemplateGrid"></div>
+                <button class="slider-nav-btn next" data-slider-target="fixedTemplateGrid" data-dir="1" type="button" aria-label="Slide Fixed Templates Right">›</button>
+              </div>
             </div>
 
-            <!-- Section 2: Flexible Layout Templates -->
+            <!-- Section 2: Flexible Layout Templates (Horizontal Sliding Menu) -->
             <div id="flexibleTemplatesSection" class="template-subsection">
               <div class="subsection-header">
                 <h3>Flexible Layout Templates</h3>
-                <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1</span>
+                <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1 — slide to browse</span>
               </div>
-              <div class="template-grid" id="templateGrid"></div>
+              <div class="slider-shell">
+                <button class="slider-nav-btn prev" data-slider-target="templateGrid" data-dir="-1" type="button" aria-label="Slide Flexible Templates Left">‹</button>
+                <div class="template-slider" id="templateGrid"></div>
+                <button class="slider-nav-btn next" data-slider-target="templateGrid" data-dir="1" type="button" aria-label="Slide Flexible Templates Right">›</button>
+              </div>
             </div>
           </div>
 
+          <!-- Full Template Preview Below Sliders -->
           <aside class="welcome-preview-card" aria-label="Full Template Preview">
             <div class="welcome-preview-head">
               <span class="preview-pill">Full Template Preview</span>

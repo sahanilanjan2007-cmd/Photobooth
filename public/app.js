@@ -587,6 +587,7 @@
       document.querySelectorAll('.template-card').forEach((c) => {
         c.classList.toggle('active', c.dataset.id === tpl.id);
       });
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       updateSlotUI();
       renderStrip();
       showToast(
@@ -938,6 +939,18 @@
   if (backToSetupBtn) {
     backToSetupBtn.addEventListener('click', backToSetupScreen);
   }
+
+  // Sliding menu arrow controls
+  document.querySelectorAll('.slider-nav-btn').forEach((navBtn) => {
+    navBtn.addEventListener('click', () => {
+      const targetId = navBtn.dataset.sliderTarget;
+      const dir = parseInt(navBtn.dataset.dir || '1', 10);
+      const track = document.getElementById(targetId);
+      if (track) {
+        track.scrollBy({ left: dir * 360, behavior: 'smooth' });
+      }
+    });
+  });
 
   // Boot (stays on Welcome/Setup screen first; camera starts when user clicks Next)
   buildTemplateCards();
