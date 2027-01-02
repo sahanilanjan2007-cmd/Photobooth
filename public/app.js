@@ -270,7 +270,6 @@
     }
 
     window.soundEngine.unlockAll();
-    window.soundEngine.setDucked(true);
     state.isCounting = true;
     const activeTotal = typeof customSeconds === 'number' ? customSeconds : state.countdownDuration;
     state.secondsLeft = activeTotal;
@@ -909,18 +908,6 @@
   const studioScreen = document.getElementById('studioScreen');
   const enterStudioBtn = document.getElementById('enterStudioBtn');
   const backToSetupBtn = document.getElementById('backToSetupBtn');
-
-  const musicToggleBtn = document.getElementById('musicToggleBtn');
-  if (musicToggleBtn) {
-    musicToggleBtn.addEventListener('click', () => {
-      const next = !window.soundEngine.musicEnabled;
-      window.soundEngine.setMusicEnabled(next);
-      const label = musicToggleBtn.querySelector('span');
-      if (label) label.textContent = `Music: ${next ? 'ON' : 'OFF'}`;
-      musicToggleBtn.classList.toggle('toggle-active', next);
-      showToast(next ? 'Soft background melody ON' : 'Background melody OFF');
-    });
-  }
 
   function openCameraStudio() {
     // User gesture unlocks mobile TTS, soft melody, and voice recognition reliably!
