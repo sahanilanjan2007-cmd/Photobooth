@@ -568,16 +568,92 @@ h2 {
 }
 
 .welcome-picker-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.8fr);
-  gap: 20px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
 .template-sections-stack {
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+.slider-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.template-slider {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 6px 8px 12px;
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 121, 249, 0.45) rgba(255, 255, 255, 0.06);
+}
+
+.template-slider::-webkit-scrollbar {
+  height: 7px;
+}
+
+.template-slider::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+}
+
+.template-slider::-webkit-scrollbar-thumb {
+  background: rgba(232, 121, 249, 0.5);
+  border-radius: 999px;
+}
+
+.template-slider .template-card {
+  flex: 0 0 172px;
+  scroll-snap-align: start;
+}
+
+.template-slider .template-swatch {
+  height: 92px;
+}
+
+.slider-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-54%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(20, 22, 38, 0.88);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 1.45rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.slider-nav-btn:hover {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  border-color: transparent;
+  transform: translateY(-54%) scale(1.08);
+}
+
+.slider-nav-btn.prev {
+  left: -10px;
+}
+
+.slider-nav-btn.next {
+  right: -10px;
 }
 
 .template-subsection {
@@ -1542,25 +1618,34 @@ h2 {
         </div>
         <div class="welcome-picker-layout">
           <div class="template-sections-stack">
-            <!-- Section 1: Fixed Exact-Artwork Templates -->
+            <!-- Section 1: Fixed Artwork Templates (Horizontal Sliding Menu) -->
             <div id="fixedTemplatesSection" class="template-subsection hidden">
               <div class="subsection-header">
                 <h3>Fixed Artwork Templates</h3>
-                <span class="subsection-badge fixed">Exact design — grid stays unchanged</span>
+                <span class="subsection-badge fixed">Exact design — slide to browse</span>
               </div>
-              <div class="template-grid" id="fixedTemplateGrid"></div>
+              <div class="slider-shell">
+                <button class="slider-nav-btn prev" data-slider-target="fixedTemplateGrid" data-dir="-1" type="button" aria-label="Slide Fixed Templates Left">‹</button>
+                <div class="template-slider" id="fixedTemplateGrid"></div>
+                <button class="slider-nav-btn next" data-slider-target="fixedTemplateGrid" data-dir="1" type="button" aria-label="Slide Fixed Templates Right">›</button>
+              </div>
             </div>
 
-            <!-- Section 2: Flexible Layout Templates -->
+            <!-- Section 2: Flexible Layout Templates (Horizontal Sliding Menu) -->
             <div id="flexibleTemplatesSection" class="template-subsection">
               <div class="subsection-header">
                 <h3>Flexible Layout Templates</h3>
-                <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1</span>
+                <span class="subsection-badge flexible">Adapts to 1×4, 2×2, 1×2 &amp; 1×1 — slide to browse</span>
               </div>
-              <div class="template-grid" id="templateGrid"></div>
+              <div class="slider-shell">
+                <button class="slider-nav-btn prev" data-slider-target="templateGrid" data-dir="-1" type="button" aria-label="Slide Flexible Templates Left">‹</button>
+                <div class="template-slider" id="templateGrid"></div>
+                <button class="slider-nav-btn next" data-slider-target="templateGrid" data-dir="1" type="button" aria-label="Slide Flexible Templates Right">›</button>
+              </div>
             </div>
           </div>
 
+          <!-- Full Template Preview Below Sliders -->
           <aside class="welcome-preview-card" aria-label="Full Template Preview">
             <div class="welcome-preview-head">
               <span class="preview-pill">Full Template Preview</span>
@@ -4156,6 +4241,7 @@ window.renderPhotoStrip = renderPhotoStrip;
       document.querySelectorAll('.template-card').forEach((c) => {
         c.classList.toggle('active', c.dataset.id === tpl.id);
       });
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       updateSlotUI();
       renderStrip();
       showToast(
@@ -4521,6 +4607,18 @@ window.renderPhotoStrip = renderPhotoStrip;
   if (backToSetupBtn) {
     backToSetupBtn.addEventListener('click', backToSetupScreen);
   }
+
+  // Sliding menu arrow controls
+  document.querySelectorAll('.slider-nav-btn').forEach((navBtn) => {
+    navBtn.addEventListener('click', () => {
+      const targetId = navBtn.dataset.sliderTarget;
+      const dir = parseInt(navBtn.dataset.dir || '1', 10);
+      const track = document.getElementById(targetId);
+      if (track) {
+        track.scrollBy({ left: dir * 360, behavior: 'smooth' });
+      }
+    });
+  });
 
   // Boot (stays on Welcome/Setup screen first; camera starts when user clicks Next)
   buildTemplateCards();
