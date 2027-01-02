@@ -18,3 +18,6 @@ npm install
 npm start
 ```
 Open `http://localhost:3000` in your browser.
+
+## Run on your Browser 
+   https://sahanilanjan2007-cmd.github.io/Photobooth/
